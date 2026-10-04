@@ -12,8 +12,10 @@ import link from "../assets/link.png";
 import cmt from "../assets/cmt.png";
 import StarRating from "../components/StarRating";
 import ResourcePreview from "../components/ResourcePreview";
+import ReportModal from "../components/ReportModal";
 import { getAvatarColor } from "../utils/notifications";
 import { getTypeColor } from "../utils/resourceType";
+import { downloadPostFile, isDownloadable } from "../utils/download";
 import { apiFetch, API_URL } from "../utils/api";
 
 
@@ -36,6 +38,11 @@ export default function ResourceDetails() {
   const [ratingAverage, setRatingAverage] = useState(0);
   const [ratingCount, setRatingCount] = useState(0);
   const [myRating, setMyRating] = useState(0);
+
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reported, setReported] = useState(false);
 
   async function fetchResource() {
     setLoading(true);
@@ -201,6 +208,42 @@ export default function ResourceDetails() {
       }
     } catch (error) {
       console.error("Like error:", error);
+    }
+  }
+
+  function openReportModal() {
+    if (!userId) {
+      alert("Please log in to report a post.");
+      return;
+    }
+    setReportError("");
+    setReportOpen(true);
+  }
+
+  async function handleSubmitReport(reason, details) {
+    setReportSubmitting(true);
+    setReportError("");
+
+    try {
+      const response = await apiFetch(`${API_URL}/community/${id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, reason, details }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to submit report");
+      }
+
+      setReported(true);
+      setReportOpen(false);
+    } catch (error) {
+      console.error("Report error:", error);
+      setReportError(error.message);
+    } finally {
+      setReportSubmitting(false);
     }
   }
 
@@ -375,6 +418,18 @@ export default function ResourceDetails() {
           )}
 
           <div className="details-actions">
+            {isDownloadable(post) && (
+              <button
+                type="button"
+                className="details-action"
+                onClick={() =>
+                  downloadPostFile(post).catch((err) => alert(err.message))
+                }
+              >
+                Download
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleLike}
@@ -392,6 +447,17 @@ export default function ResourceDetails() {
               <img src={cmt} alt="Comments" />{comments.length} Comment
               {comments.length !== 1 ? "s" : ""}
             </span>
+
+            {post.user_id !== userId && (
+              <button
+                type="button"
+                className="details-report-button"
+                onClick={openReportModal}
+                disabled={reported}
+              >
+                {reported ? "Reported" : "Report"}
+              </button>
+            )}
           </div>
 
           <section className="details-rating">
@@ -471,6 +537,14 @@ export default function ResourceDetails() {
           </section>
         </article>
       </main>
+
+      <ReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        onSubmit={handleSubmitReport}
+        submitting={reportSubmitting}
+        error={reportError}
+      />
     </div>
   );
 }

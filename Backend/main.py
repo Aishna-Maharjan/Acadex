@@ -3,12 +3,29 @@ from typing import Optional
 
 import psycopg2
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pwdlib import PasswordHash
 from pydantic import BaseModel
+from fastapi import UploadFile, File
+import os
+import shutil
+import uuid
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from admin import admin_delete_post, get_all_users, get_dashboard_stats
+from admin import (
+    CannotDeleteSelfError,
+    CannotDemoteSelfError,
+    InvalidRoleError,
+    UserNotFoundError as AdminUserNotFoundError,
+    admin_delete_post,
+    admin_delete_user,
+    get_all_posts_admin,
+    get_all_users,
+    get_dashboard_stats,
+    update_user_role,
+)
 from auth import (
     CaptchaError,
     GoogleAuthError,
@@ -24,7 +41,14 @@ from auth import (
     verify_recaptcha,
 )
 from comments import create_comment, delete_comment, get_comments
-from community import create_post, delete_post, get_posts, search_posts, update_post
+from community import (
+    create_post,
+    delete_post,
+    get_post_by_id,
+    get_posts,
+    search_posts,
+    update_post,
+)
 from like import get_post_likes, like_post, unlike_post
 from notifications import (
     delete_notification,
@@ -41,6 +65,20 @@ from rating import (
     get_user_rating,
     rate_post,
 )
+from reports import (
+    AlreadyReportedError,
+    ReportNotFoundError,
+    ReportTableMissingError,
+    VALID_REASONS,
+    VALID_STATUSES,
+    create_report,
+    delete_report,
+    get_report_counts_by_post,
+    get_reports,
+    resolve_reports_for_post,
+    update_report_status,
+)
+from reports import PostNotFoundError as ReportPostNotFoundError
 from resources import (
     create_resource,
     delete_resource,
@@ -49,7 +87,21 @@ from resources import (
     toggle_favorite,
     update_resource,
 )
-from subjects import create_subject, delete_subject, get_subjects, update_subject
+from recommend import get_recommended_ranking
+from storage import (
+    UPLOAD_DIR,
+    build_file_url,
+    get_upload_folder,
+    is_youtube_url,
+    url_to_local_path,
+)
+from subjects import (
+    create_subject,
+    delete_subject,
+    get_subject_owner,
+    get_subjects,
+    update_subject,
+)
 from users import (
     EmailTakenError,
     IncorrectPasswordError,
@@ -66,12 +118,15 @@ load_dotenv()
 
 app = FastAPI()
 
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 password_hasher = PasswordHash.recommended()
@@ -150,6 +205,20 @@ class PasswordChangeRequest(BaseModel):
     new_password: str
 
 
+class ReportRequest(BaseModel):
+    user_id: int
+    reason: str
+    details: Optional[str] = ""
+
+
+class ReportStatusRequest(BaseModel):
+    status: str
+
+
+class RoleUpdateRequest(BaseModel):
+    role: str
+
+
 @app.get("/auth/password-requirements")
 def password_requirements():
     return {"requirements": PASSWORD_REQUIREMENTS}
@@ -171,10 +240,7 @@ def signup(user: SignupRequest):
 
     try:
         user_payload = create_user(user.name, user.username, user.email, hashed_password)
-    except (UsernameTakenError, EmailTakenError) as exc:
-        # Deliberately generic 409 message: confirming *which* field collided
-        # is still some account-enumeration signal, so we don't parrot the
-        # user's email/username back in the error.
+    except (UsernameTakenError, EmailTakenError) as exc:# know which line has error
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     access_token = create_access_token(user_payload)
@@ -185,7 +251,6 @@ def signup(user: SignupRequest):
         "access_token": access_token,
         "token_type": "bearer",
     }
-
 
 @app.post("/auth/google")
 def google_auth(payload: GoogleAuthRequest):
@@ -351,7 +416,69 @@ def add_resource(resource: ResourceRequest, current_user: dict = Depends(get_cur
         },
     }
 
+@app.post("/upload-resource")
+async def upload_resource_file(
+    file: UploadFile = File(...),
+    subject_id: Optional[int] = Form(None),
+    current_user: dict = Depends(get_current_user)
+):
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="No file selected."
+        )
 
+    file_extension = os.path.splitext(file.filename)[1].lower()
+
+    allowed_extensions = {
+        ".pdf",
+        ".doc",
+        ".docx",
+        ".mp4",
+        ".webm",
+        ".mov",
+        ".avi",
+        ".mkv",
+        ".m4v",
+    }
+
+    if file_extension not in allowed_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type: {file_extension}"
+        )
+
+    if subject_id is not None and get_subject_owner(subject_id) != current_user["id"]:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only upload files to your own subjects."
+        )
+
+    safe_filename = f"{uuid.uuid4()}{file_extension}"
+
+    # uploads/user_<id>/subject_<id>/<uuid>.<ext>
+    file_path = os.path.join(
+        get_upload_folder(current_user["id"], subject_id),
+        safe_filename
+    )
+
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+    except Exception as error:
+        print("File upload error:", error)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to save uploaded file."
+        )
+
+    return {
+        "filename": safe_filename,
+        "original_filename": file.filename,
+        "url": build_file_url(current_user["id"], subject_id, safe_filename)
+    }
 @app.get("/resources/{subject_id}")
 def fetch_resources(subject_id: int, current_user: dict = Depends(get_current_user)):
     resources = get_resources(subject_id)
@@ -506,6 +633,11 @@ def fetch_posts():
     }
 
 
+@app.get("/community/recommended")
+def recommended_posts(current_user: dict = Depends(get_current_user)):
+    return {"ranking": get_recommended_ranking(current_user["id"])}
+
+
 @app.get("/community/search")
 def search_community_posts(keyword: str):
     posts = search_posts(keyword)
@@ -525,6 +657,40 @@ def search_community_posts(keyword: str):
             for post in posts
         ]
     }
+
+
+@app.get("/community/{post_id}/download")
+def download_post_file(post_id: int, current_user: dict = Depends(get_current_user)):
+    post = get_post_by_id(post_id)
+
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    _, title, _, resource_url = post
+
+    if not resource_url:
+        raise HTTPException(status_code=404, detail="This post has no file to download.")
+
+    if is_youtube_url(resource_url):
+        raise HTTPException(
+            status_code=403,
+            detail="YouTube videos can't be downloaded.",
+        )
+
+    file_path = url_to_local_path(resource_url)
+
+    if file_path is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This resource is an external link and can't be downloaded.",
+        )
+
+    extension = os.path.splitext(file_path)[1]
+    safe_title = "".join(
+        c for c in (title or "resource") if c.isalnum() or c in " -_"
+    ).strip() or "resource"
+
+    return FileResponse(file_path, filename=f"{safe_title}{extension}")
 
 
 @app.put("/community/{post_id}")
@@ -661,6 +827,29 @@ def remove_comment(comment_id: int, user_id: int, current_user: dict = Depends(g
         )
 
     return {"message": "Comment deleted successfully!"}
+
+
+@app.post("/community/{post_id}/report")
+def report_post(post_id: int, report: ReportRequest, current_user: dict = Depends(get_current_user)):
+    require_self_or_admin(report.user_id, current_user)
+
+    reason = (report.reason or "").strip().lower()
+    if reason not in VALID_REASONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Reason must be one of {', '.join(VALID_REASONS)}.",
+        )
+
+    try:
+        create_report(post_id, report.user_id, reason, (report.details or "").strip())
+    except ReportTableMissingError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except ReportPostNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except AlreadyReportedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return {"message": "Thanks — this post has been reported to our moderators."}
 
 
 @app.get("/notifications/{user_id}")
@@ -851,9 +1040,78 @@ def fetch_all_users(current_user: dict = Depends(get_current_user)):
                 "name": user[1],
                 "username": user[2],
                 "email": user[3],
-                "created_at": user[4],
+                "role": user[4],
+                "created_at": user[5],
             }
             for user in users
+        ]
+    }
+
+
+@app.put("/admin/users/{user_id}/role")
+def change_user_role(user_id: int, payload: RoleUpdateRequest, current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+
+    try:
+        user = update_user_role(user_id, payload.role, current_user["id"])
+    except InvalidRoleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except CannotDemoteSelfError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except AdminUserNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return {
+        "message": "Role updated successfully!",
+        "user": {
+            "id": user[0],
+            "name": user[1],
+            "username": user[2],
+            "email": user[3],
+            "role": user[4],
+            "created_at": user[5],
+        },
+    }
+
+
+@app.delete("/admin/users/{user_id}")
+def admin_remove_user(user_id: int, current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+
+    try:
+        deleted = admin_delete_user(user_id, current_user["id"])
+    except CannotDeleteSelfError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if deleted is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found",
+        )
+
+    return {"message": "User deleted successfully by admin!"}
+
+
+@app.get("/admin/posts")
+def fetch_all_posts_admin(current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+    posts = get_all_posts_admin()
+    report_counts = get_report_counts_by_post()
+
+    return {
+        "posts": [
+            {
+                "id": post[0],
+                "user_id": post[1],
+                "username": post[2],
+                "title": post[3],
+                "resource_type": post[4],
+                "created_at": post[5],
+                "like_count": post[6],
+                "comment_count": post[7],
+                "pending_reports": report_counts.get(post[0], 0),
+            }
+            for post in posts
         ]
     }
 
@@ -869,7 +1127,80 @@ def admin_remove_post(post_id: int, current_user: dict = Depends(get_current_use
             detail="Post not found",
         )
 
+    # A deleted post can't be reviewed anymore — close out any reports
+    # against it instead of leaving them stuck in "pending" forever.
+    resolve_reports_for_post(post_id)
+
     return {"message": "Post deleted successfully by admin!"}
+
+
+@app.get("/admin/reports")
+def fetch_reports(status: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+
+    if status and status not in VALID_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Status must be one of {', '.join(VALID_STATUSES)}.",
+        )
+
+    try:
+        reports = get_reports(status)
+    except ReportTableMissingError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return {
+        "reports": [
+            {
+                "id": report[0],
+                "post_id": report[1],
+                "reporter_id": report[2],
+                "reporter_username": report[3],
+                "reason": report[4],
+                "details": report[5],
+                "status": report[6],
+                "created_at": report[7],
+                "post_title": report[8],
+                "post_owner_id": report[9],
+                "post_owner_username": report[10],
+            }
+            for report in reports
+        ]
+    }
+
+
+@app.put("/admin/reports/{report_id}")
+def change_report_status(report_id: int, payload: ReportStatusRequest, current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+
+    if payload.status not in VALID_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Status must be one of {', '.join(VALID_STATUSES)}.",
+        )
+
+    try:
+        update_report_status(report_id, payload.status)
+    except ReportTableMissingError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except ReportNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return {"message": "Report updated successfully!"}
+
+
+@app.delete("/admin/reports/{report_id}")
+def remove_report(report_id: int, current_user: dict = Depends(get_current_user)):
+    require_admin(current_user)
+    deleted = delete_report(report_id)
+
+    if deleted is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Report not found",
+        )
+
+    return {"message": "Report dismissed and removed!"}
 
 
 @app.get("/admin/dashboard")

@@ -10,8 +10,6 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-// Facebook-style "Report" dialog. Fully controlled by the parent:
-// pass `open`, `onClose`, and `onSubmit(reason, details)`.
 export default function ReportModal({ open, onClose, onSubmit, submitting, error }) {
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");

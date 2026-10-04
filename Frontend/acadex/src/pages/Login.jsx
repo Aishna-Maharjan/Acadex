@@ -12,6 +12,10 @@ function storeSession(data) {
   localStorage.setItem("role", data.user.role || "user");
 }
 
+function redirectAfterLogin(data) {
+  window.location.href = data.user.role === "admin" ? "/admin" : "/home";
+}
+
 export default function Login() {
   const [formData, setFormData] = useState({
     username: "",
@@ -53,7 +57,7 @@ export default function Login() {
       }
 
       storeSession(data);
-      window.location.href = "/home";
+      redirectAfterLogin(data);
     } catch {
       setError("Could not connect to server.");
     }
@@ -76,7 +80,7 @@ export default function Login() {
       }
 
       storeSession(data);
-      window.location.href = "/home";
+      redirectAfterLogin(data);
     } catch {
       setError("Could not connect to server.");
     }

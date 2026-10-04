@@ -10,9 +10,9 @@ import ResourcePreview from "./ResourcePreview";
 const TYPE_ICONS = {
   PDF: pdf,
   DOC: doc,
-  Notes: notes,
-  Video: video,
-  Link: link,
+  NOTES: notes,
+  VIDEO: video,
+  LINK: link,
 };
 
 const ResourceCard = ({
@@ -32,6 +32,8 @@ const ResourceCard = ({
   const resourceType = resource.resource_type || resource[4];
   const resourceUrl = resource.resource_url || resource[5];
   const isFavorite = resource.is_favorite ?? resource[6];
+
+  const icon = TYPE_ICONS[resourceType?.toUpperCase()] || link;
 
   const [formData, setFormData] = useState({
     title: title || "",
@@ -56,8 +58,6 @@ const ResourceCard = ({
 
     setIsEditing(false);
   };
-
-  const icon = TYPE_ICONS[resourceType] || "📌";
 
   if (isEditing) {
     return (

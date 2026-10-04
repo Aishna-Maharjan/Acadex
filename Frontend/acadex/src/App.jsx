@@ -9,13 +9,14 @@ import Subject from "./pages/Subject";
 import ResourceDetails from "./pages/ResourceDetails";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
+import Admin from "./pages/Admin";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-
         <Route
           path="/home"
           element={
@@ -84,10 +85,15 @@ export default function App() {
         />
 
         <Route
-          path="*"
-          element={<Navigate to="/" replace />}
+          path="/admin"
+          element={
+            <AdminRoute>
+              <Admin />
+            </AdminRoute>
+          }
         />
 
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

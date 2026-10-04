@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .star-rating-stars {
@@ -16,13 +16,13 @@
   background: transparent;
   padding: 0;
   margin: 0;
-  color: #D8D3C8;
+  color: var(--color-sand-250);
   line-height: 1;
   cursor: default;
 }
 
 .star-rating .star.filled {
-  color: #E8C97A;
+  color: var(--color-gold-750);
 }
 
 .star-rating.interactive .star {
@@ -32,11 +32,11 @@
 
 .star-rating.interactive .star:hover {
   transform: scale(1.18);
-  color: #E8C97A;
+  color: var(--color-gold-750);
 }
 
 .star-rating-count {
   font-size: 11px;
-  color: #777783;
+  color: var(--color-slate-350);
   white-space: nowrap;
 }

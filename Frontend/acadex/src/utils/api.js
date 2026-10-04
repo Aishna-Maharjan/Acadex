@@ -28,8 +28,15 @@ export async function apiFetch(path, options = {}) {
   const url = path.startsWith("http") ? path : `${API_URL}${path}`;
   const token = getToken();
 
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
   const headers = {
-    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    // Don't set Content-Type for FormData — the browser needs to add its
+    // own multipart boundary, and overriding it breaks file uploads.
+    ...(options.body && !isFormData
+      ? { "Content-Type": "application/json" }
+      : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };

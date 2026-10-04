@@ -102,3 +102,16 @@ def update_subject(subject_id, user_id, name, description):
     conn.close()
 
     return subject
+
+
+def get_subject_owner(subject_id):
+    conn = get_connection()
+    cur = conn.cursor()
+
+    cur.execute("SELECT user_id FROM subjects WHERE id = %s;", (subject_id,))
+    row = cur.fetchone()
+
+    cur.close()
+    conn.close()
+
+    return row[0] if row else None

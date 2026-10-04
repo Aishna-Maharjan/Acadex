@@ -54,7 +54,10 @@ export default function SubjectCard({
 
       <button
         className="subject-card-view"
-        onClick={() => navigate(`/subject/${id}`)}
+        onClick={() => {
+  console.log("CLICKED SUBJECT:", { id, name });
+  navigate(`/subject/${id}`);
+}}
       >
         View Subject →
       </button>

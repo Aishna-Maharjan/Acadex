@@ -13,8 +13,10 @@ import empty from "../assets/empty.png";
 import cmt from "../assets/cmt.png";
 import search from "../assets/search.png";
 import StarRating from "../components/StarRating";
+import ReportModal from "../components/ReportModal";
 import { getAvatarColor } from "../utils/notifications";
 import { getTypeColor } from "../utils/resourceType";
+import { downloadPostFile, isDownloadable } from "../utils/download";
 import { apiFetch, API_URL } from "../utils/api";
 
 
@@ -31,6 +33,11 @@ export default function Community() {
   const [myRatings, setMyRatings] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
   const [showMoreRecommended, setShowMoreRecommended] = useState(false);
+  const [ranking, setRanking] = useState([]);
+  const [reportTargetId, setReportTargetId] = useState(null);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reportedPosts, setReportedPosts] = useState([]);
 
   const userId = Number(localStorage.getItem("userId"));
 
@@ -111,6 +118,19 @@ export default function Community() {
     setMyRatings(myRatingResults);
   }
 
+  async function loadRanking() {
+    try {
+      const response = await apiFetch(`${API_URL}/community/recommended`);
+
+      if (response.ok) {
+        const data = await response.json();
+        setRanking(data.ranking || []);
+      }
+    } catch (error) {
+      console.error("Recommendation error:", error);
+    }
+  }
+
   async function fetchPosts() {
     setLoading(true);
     setError("");
@@ -127,7 +147,7 @@ export default function Community() {
       const fetchedPosts = data.posts || [];
 
       setPosts(fetchedPosts);
-      await loadPostCounts(fetchedPosts);
+      await Promise.all([loadPostCounts(fetchedPosts), loadRanking()]);
     } catch (error) {
       console.error("Community fetch error:", error);
       setError(error.message);
@@ -306,6 +326,47 @@ export default function Community() {
     }
   }
 
+  function openReportModal(postId) {
+    if (!userId) {
+      alert("Please log in to report a post.");
+      return;
+    }
+    setReportError("");
+    setReportTargetId(postId);
+  }
+
+  async function handleSubmitReport(reason, details) {
+    if (!reportTargetId) return;
+
+    setReportSubmitting(true);
+    setReportError("");
+
+    try {
+      const response = await apiFetch(
+        `${API_URL}/community/${reportTargetId}/report`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userId, reason, details }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Failed to submit report");
+      }
+
+      setReportedPosts((prev) => [...prev, reportTargetId]);
+      setReportTargetId(null);
+    } catch (error) {
+      console.error("Report error:", error);
+      setReportError(error.message);
+    } finally {
+      setReportSubmitting(false);
+    }
+  }
+
   function getResourceIcon(type) {
     switch ((type || "").toUpperCase()) {
       case "PDF":
@@ -336,8 +397,18 @@ export default function Community() {
 
   const recommendedPosts = useMemo(() => {
     const limit = showMoreRecommended ? 8 : 4;
-    return sortedPosts.slice(0, limit);
-  }, [sortedPosts, showMoreRecommended]);
+
+    // No ranking yet (or request failed): fall back to newest first.
+    if (ranking.length === 0) return sortedPosts.slice(0, limit);
+
+    // The ranking leaves out your own posts, so filter to what it contains.
+    const position = new Map(ranking.map((id, index) => [id, index]));
+
+    return posts
+      .filter((post) => position.has(post.id))
+      .sort((a, b) => position.get(a.id) - position.get(b.id))
+      .slice(0, limit);
+  }, [posts, ranking, sortedPosts, showMoreRecommended]);
 
   const popularPosts = useMemo(() => {
     return [...posts]
@@ -424,13 +495,34 @@ export default function Community() {
           </div>
 
           <div className="community-card-actions">
-            {post.user_id === userId && (
+            {post.user_id === userId ? (
               <button
                 type="button"
                 className="delete-community-button"
                 onClick={() => handleDeletePost(post.id)}
               >
                 Delete
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="report-community-button"
+                onClick={() => openReportModal(post.id)}
+                disabled={reportedPosts.includes(post.id)}
+              >
+                {reportedPosts.includes(post.id) ? "Reported" : "Report"}
+              </button>
+            )}
+
+            {isDownloadable(post) && (
+              <button
+                type="button"
+                className="view-resource-button"
+                onClick={() =>
+                  downloadPostFile(post).catch((err) => alert(err.message))
+                }
+              >
+                Download
               </button>
             )}
 
@@ -573,6 +665,14 @@ export default function Community() {
           </section>
         )}
       </main>
+
+      <ReportModal
+        open={reportTargetId !== null}
+        onClose={() => setReportTargetId(null)}
+        onSubmit={handleSubmitReport}
+        submitting={reportSubmitting}
+        error={reportError}
+      />
     </div>
   );
 }

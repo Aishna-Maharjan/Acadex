@@ -1,18 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/Navbar";
 import SubjectGrid from "../components/SubjectGrid";
 import "./Personal.css";
 
 import sub from "../assets/sub.png";
 import resources from "../assets/resources.png";
+import search from "../assets/search.png";
 import { apiFetch, API_URL } from "../utils/api";
-
 
 export default function Personal() {
   const [showModal, setShowModal] = useState(false);
   const [subjects, setSubjects] = useState([]);
   const [subjectName, setSubjectName] = useState("");
   const [description, setDescription] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
   const userId = localStorage.getItem("userId");
@@ -26,10 +27,7 @@ export default function Personal() {
       }
 
       try {
-        const response = await apiFetch(
-          `${API_URL}/subjects/${userId}`
-        );
-
+        const response = await apiFetch(`${API_URL}/subjects/${userId}`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -37,8 +35,7 @@ export default function Personal() {
           setLoading(false);
           return;
         }
-      
-        // Fetch resources for each subject so the Personal page can display the real resource count and favorites.
+
         const subjectsWithResources = await Promise.all(
           data.subjects.map(async (subject) => {
             try {
@@ -51,14 +48,14 @@ export default function Personal() {
               if (!resourceResponse.ok) {
                 return {
                   ...subject,
-                  color: "#2D1B4E",
+                  color: "#E8C97A",
                   resources: [],
                 };
               }
 
               return {
                 ...subject,
-                color: "#2D1B4E",
+                color: "#E8C97A",
                 resources: resourceData.resources || [],
               };
             } catch (error) {
@@ -69,13 +66,19 @@ export default function Personal() {
 
               return {
                 ...subject,
-                color: "#2D1B4E",
+                color: "#E8C97A",
                 resources: [],
               };
             }
           })
         );
-
+console.table(
+  subjectsWithResources.map((subject) => ({
+    id: subject.id,
+    name: subject.name,
+    resources: subject.resources?.length || 0,
+  }))
+);
         setSubjects(subjectsWithResources);
       } catch (error) {
         console.error("Error fetching subjects:", error);
@@ -122,7 +125,7 @@ export default function Personal() {
 
       const newSubject = {
         ...data.subject,
-        color: "#2D1B4E",
+        color: "#E8C97A",
         resources: [],
       };
 
@@ -158,11 +161,13 @@ export default function Personal() {
 
       if (!response.ok) {
         console.error("Failed to delete subject:", data);
+
         alert(
           data.detail ||
             data.error ||
             "Failed to delete subject."
         );
+
         return;
       }
 
@@ -175,8 +180,32 @@ export default function Personal() {
     }
   };
 
+  const filteredSubjects = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    if (!query) {
+      return subjects;
+    }
+
+    return subjects.filter((subject) => {
+      const subjectMatch =
+        subject.name?.toLowerCase().includes(query) ||
+        subject.description?.toLowerCase().includes(query);
+
+      const resourceMatch = subject.resources?.some(
+        (resource) =>
+          resource.title?.toLowerCase().includes(query) ||
+          resource.description?.toLowerCase().includes(query) ||
+          resource.resource_type?.toLowerCase().includes(query)
+      );
+
+      return subjectMatch || resourceMatch;
+    });
+  }, [subjects, searchQuery]);
+
   const totalResources = subjects.reduce(
-    (total, subject) => total + (subject.resources?.length || 0),
+    (total, subject) =>
+      total + (subject.resources?.length || 0),
     0
   );
 
@@ -195,20 +224,38 @@ export default function Personal() {
     <div className="personal-page">
       <Navbar />
 
-      <main>
-        <section className="personal-hero">
-          <div className="personal-hero-inner">
+      <main className="personal-main">
 
-            <h1>Keep your study life in one place.</h1>
+        {/* Header */}
+        <section className="personal-header">
+          <h1>Study smarter.</h1>
 
-            <p>
-              Organize your subjects, notes, documents and
-              other academic resources in one simple space.
-            </p>
+          <p>
+            Organize your subjects, notes, documents and
+            academic resources in one simple space.
+          </p>
+        </section>
+
+        {/* Search */}
+        <section className="personal-search-section">
+          <div className="personal-search">
+            <span>
+              <img src={search} alt="Search" />
+            </span>
+
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) =>
+                setSearchQuery(e.target.value)
+              }
+              placeholder="Search subjects, resources..."
+            />
           </div>
         </section>
 
-        <section className="personal-dashboard">
+        {/* Overview */}
+        <section className="personal-section personal-overview-section">
           <div className="personal-section-heading">
             <div>
               <span className="personal-section-label">
@@ -220,6 +267,8 @@ export default function Personal() {
           </div>
 
           <div className="personal-stats">
+
+            {/* Subjects */}
             <div className="personal-stat">
               <div className="personal-stat-icon">
                 <img src={sub} alt="" />
@@ -227,7 +276,9 @@ export default function Personal() {
 
               <div>
                 <span className="personal-stat-number">
-                  {subjects.length.toString().padStart(2, "0")}
+                  {subjects.length
+                    .toString()
+                    .padStart(2, "0")}
                 </span>
 
                 <span className="personal-stat-label">
@@ -236,6 +287,7 @@ export default function Personal() {
               </div>
             </div>
 
+            {/* Resources */}
             <div className="personal-stat">
               <div className="personal-stat-icon">
                 <img src={resources} alt="" />
@@ -243,7 +295,9 @@ export default function Personal() {
 
               <div>
                 <span className="personal-stat-number">
-                  {totalResources.toString().padStart(2, "0")}
+                  {totalResources
+                    .toString()
+                    .padStart(2, "0")}
                 </span>
 
                 <span className="personal-stat-label">
@@ -252,6 +306,7 @@ export default function Personal() {
               </div>
             </div>
 
+            {/* Favorites */}
             <div className="personal-stat">
               <div className="personal-stat-icon personal-stat-star">
                 ★
@@ -259,7 +314,9 @@ export default function Personal() {
 
               <div>
                 <span className="personal-stat-number">
-                  {totalFavorites.toString().padStart(2, "0")}
+                  {totalFavorites
+                    .toString()
+                    .padStart(2, "0")}
                 </span>
 
                 <span className="personal-stat-label">
@@ -267,40 +324,67 @@ export default function Personal() {
                 </span>
               </div>
             </div>
+
           </div>
         </section>
 
-        <section className="subjects-section">
+        {/* Subjects */}
+        <section className="personal-section">
           <div className="personal-section-heading">
+
             <div>
               <span className="personal-section-label">
-                ORGANIZE YOUR LEARNING
+                YOUR SPACE
               </span>
 
               <h2>Your Subjects</h2>
             </div>
 
             <button
+              type="button"
               className="add-subject-btn"
               onClick={() => setShowModal(true)}
             >
               + Add Subject
             </button>
+
           </div>
 
           {loading ? (
-            <div className="subjects-loading">
+            <div className="personal-loading">
               <p>Loading your subjects...</p>
+            </div>
+          ) : filteredSubjects.length === 0 ? (
+            <div className="personal-empty">
+
+              <div className="personal-empty-icon">
+                <img src={sub} alt="" />
+              </div>
+
+              <h3>
+                {searchQuery
+                  ? "No subjects found"
+                  : "No subjects yet"}
+              </h3>
+
+              <p>
+                {searchQuery
+                  ? "Try a different search."
+                  : "Add your first subject to start organizing your study space."}
+              </p>
+
             </div>
           ) : (
             <SubjectGrid
-              subjects={subjects}
+              subjects={filteredSubjects}
               onDelete={handleDeleteSubject}
             />
           )}
         </section>
+
       </main>
 
+      {/* Add Subject Modal */}
       {showModal && (
         <div
           className="modal-overlay"
@@ -311,18 +395,20 @@ export default function Personal() {
           }}
         >
           <div className="subject-modal">
+
             <button
               className="modal-close"
               type="button"
               onClick={() => setShowModal(false)}
               aria-label="Close"
             >
-              x
+              ×
             </button>
 
-            <h2><b>Add Subject</b></h2>
+            <h2>Add Subject</h2>
 
             <form onSubmit={handleAddSubject}>
+
               <label htmlFor="subject-name">
                 Subject Name
               </label>
@@ -352,6 +438,7 @@ export default function Personal() {
               />
 
               <div className="modal-actions">
+
                 <button
                   type="button"
                   className="modal-cancel"
@@ -366,11 +453,14 @@ export default function Personal() {
                 >
                   Add Subject
                 </button>
+
               </div>
+
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 }

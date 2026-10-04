@@ -6,23 +6,23 @@
 
 .signup-page {
   min-height: 100vh;
-  background: #F0EDE8;
+  background: var(--color-gold-350);
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 40px 24px;
-  font-family: "DM Sans", sans-serif;
-  color: #1A1A2E;
+  font-family: var(--font-sans);
+  color: var(--color-ink-450);
 }
 
 .signup-card {
   width: 100%;
   max-width: 480px;
-  background: #FFFFFF;
-  border-radius: 16px;
+  background: var(--color-white-50);
+  border-radius: var(--radius-16);
   padding: 44px 40px;
-  border: 1px solid #E8E4DC;
-  box-shadow: 0 8px 30px rgba(26, 26, 46, 0.08);
+  border: 1px solid var(--color-gold-450);
+  box-shadow: 0 8px 30px rgba(var(--color-ink-450-rgb), 0.08);
 }
 
 .signup-header {
@@ -31,16 +31,16 @@
 }
 
 .signup-header h1 {
-  font-family: "DM Serif Display", serif;
+  font-family: var(--font-serif);
   font-size: 42px;
   font-weight: 400;
-  color: #1A1A2E;
+  color: var(--color-ink-450);
   margin-bottom: 8px;
 }
 
 .signup-header p {
   font-size: 15px;
-  color: #777777;
+  color: var(--color-gray-150);
 }
 
 .form-group {
@@ -52,7 +52,7 @@
   margin-bottom: 8px;
   font-size: 12px;
   font-weight: 700;
-  color: #555555;
+  color: var(--color-gray-350);
   text-transform: uppercase;
   letter-spacing: 0.8px;
 }
@@ -60,32 +60,32 @@
 .form-group input {
   width: 100%;
   padding: 14px 16px;
-  border: 1px solid #D8D4CC;
-  border-radius: 8px;
-  font-family: "DM Sans", sans-serif;
+  border: 1px solid var(--color-sand-250);
+  border-radius: var(--radius-8);
+  font-family: var(--font-sans);
   font-size: 15px;
-  background: #F8F6F2;
-  color: #1A1A2E;
+  background: var(--color-gold-150);
+  color: var(--color-ink-450);
   outline: none;
   transition: border-color 0.2s, background 0.2s;
 }
 
 .form-group input:focus {
-  border-color: #1A1A2E;
-  background: #FFFFFF;
+  border-color: var(--color-ink-450);
+  background: var(--color-white-50);
 }
 
 .form-group input::placeholder {
-  color: #AAA69E;
+  color: var(--color-sand-750);
 }
 
 .password-checklist {
   list-style: none;
   margin-top: 10px;
   padding: 10px 12px;
-  background: #F8F6F2;
-  border: 1px solid #E8E4DC;
-  border-radius: 8px;
+  background: var(--color-gold-150);
+  border: 1px solid var(--color-gold-450);
+  border-radius: var(--radius-8);
   display: grid;
   gap: 6px;
 }
@@ -95,11 +95,11 @@
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: #8A8478;
+  color: var(--color-sand-1050);
 }
 
 .password-checklist li.met {
-  color: #2E7D4F;
+  color: var(--color-green-150);
 }
 
 .password-checklist .check-icon {
@@ -122,10 +122,10 @@
 }
 
 .signup-error {
-  color: #A33A3A;
-  background: #FCE8E8;
-  border: 1px solid #F0CACA;
-  border-radius: 6px;
+  color: var(--color-red-950);
+  background: var(--color-red-50);
+  border: 1px solid var(--color-red-250);
+  border-radius: var(--radius-6);
   padding: 10px 12px;
   font-size: 13px;
   margin-bottom: 16px;
@@ -135,11 +135,11 @@
   width: 100%;
   padding: 14px;
   margin-top: 8px;
-  border: 1px solid #1A1A2E;
-  border-radius: 8px;
-  background: #1A1A2E;
-  color: #E8C97A;
-  font-family: "DM Sans", sans-serif;
+  border: 1px solid var(--color-ink-450);
+  border-radius: var(--radius-8);
+  background: var(--color-ink-450);
+  color: var(--color-gold-750);
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -147,8 +147,8 @@
 }
 
 .signup-btn:hover {
-  background: #E8C97A;
-  color: #1A1A2E;
+  background: var(--color-gold-750);
+  color: var(--color-ink-450);
   transform: translateY(-1px);
 }
 
@@ -162,17 +162,17 @@
   text-align: center;
   margin-top: 24px;
   font-size: 14px;
-  color: #777777;
+  color: var(--color-gray-150);
 }
 
 .login-text span {
-  color: #1A1A2E;
+  color: var(--color-ink-450);
   font-weight: 700;
   cursor: pointer;
 }
 
 .login-text span:hover {
-  color: #8A7A52;
+  color: var(--color-gold-950);
 }
 
 @media (max-width: 600px) {

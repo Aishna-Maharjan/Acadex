@@ -174,3 +174,24 @@ def search_posts(keyword):
     conn.close()
 
     return posts
+
+
+def get_post_by_id(post_id):
+    conn = get_connection()
+    cur = conn.cursor()
+
+    cur.execute(
+        """
+        SELECT id, title, resource_type, resource_url
+        FROM community_posts
+        WHERE id = %s;
+        """,
+        (post_id,)
+    )
+
+    post = cur.fetchone()
+
+    cur.close()
+    conn.close()
+
+    return post

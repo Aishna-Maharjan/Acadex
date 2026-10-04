@@ -1,10 +1,3 @@
--- Acadex database schema additions
--- Run this against your existing database. Statements are written to be
--- safe to re-run (IF NOT EXISTS) and only add what's needed for the
--- notifications + community resource rating feature.
-
--- Notifications table (created here in case it does not already exist
--- in your database — notifications.py already assumes this shape).
 CREATE TABLE IF NOT EXISTS notifications (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -19,8 +12,6 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS idx_notifications_user
     ON notifications(user_id, is_read);
 
--- Ratings for resources shared in the Community section.
--- One rating per user per post; re-rating updates the existing row.
 CREATE TABLE IF NOT EXISTS post_ratings (
     id SERIAL PRIMARY KEY,
     post_id INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
@@ -33,3 +24,18 @@ CREATE TABLE IF NOT EXISTS post_ratings (
 
 CREATE INDEX IF NOT EXISTS idx_post_ratings_post
     ON post_ratings(post_id);
+
+CREATE TABLE IF NOT EXISTS reports (
+    id SERIAL PRIMARY KEY,
+    post_id INTEGER NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+    reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason VARCHAR(30) NOT NULL,
+    details TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'resolved', 'dismissed')),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (post_id, reporter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reports_status
+    ON reports(status);

@@ -1,3 +1,5 @@
+@import "./styles/tokens.css";
+
 * {
   margin: 0;
   padding: 0;
@@ -9,9 +11,9 @@ html {
 }
 
 body {
-  font-family: 'DM Sans', sans-serif;
-  background-color: #F0EDE8;
-  color: #2D1B4E;
+  font-family: var(--font-sans);
+  background-color: var(--color-gold-350);
+  color: var(--color-ink-250);
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }

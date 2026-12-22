@@ -10,8 +10,8 @@ import ResourceDetails from "./pages/ResourceDetails";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
-import ProtectedRoute from "./components/ProtectedRoute";
-import AdminRoute from "./components/AdminRoute";
+import ProtectedRoute from "./components/common/ProtectedRoute";
+import AdminRoute from "./components/common/AdminRoute";
 
 export default function App() {
   return (

@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./NotificationBell.css";
 
-import notificationIcon from "../assets/notification.png";
-import like from "../assets/like.png";
-import cmt from "../assets/cmt.png";
+import notificationIcon from "../../assets/notification.png";
+import like from "../../assets/like.png";
+import cmt from "../../assets/cmt.png";
 import {
   getAvatarColor,
   getNotificationText,
   timeAgo,
-} from "../utils/notifications";
-import { apiFetch, API_URL } from "../utils/api";
+} from "../../utils/notifications";
+import { apiFetch, API_URL } from "../../utils/api";
 
 const POLL_INTERVAL_MS = 20000;
 const PREVIEW_LIMIT = 6;

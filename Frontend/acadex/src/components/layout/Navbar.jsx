@@ -2,7 +2,7 @@ import { NavLink, Link } from "react-router-dom";
 import "./Navbar.css";
 
 import NotificationBell from "./NotificationBell";
-import logo from "../assets/logo.png";
+import logo from "../../assets/logo.png";
 
 export default function Navbar() {
   const userName = localStorage.getItem("userName") || "Student";

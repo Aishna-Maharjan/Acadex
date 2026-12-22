@@ -1,8 +1,5 @@
-import os
 import psycopg2
-from dotenv import load_dotenv
-
-load_dotenv()
+from database import get_connection
 
 VALID_ROLES = ("user", "admin")
 
@@ -22,15 +19,6 @@ class CannotDemoteSelfError(Exception):
 class CannotDeleteSelfError(Exception):
     """Raised when an admin tries to delete their own account."""
 
-
-def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD")
-    )
 
 def get_all_users():
     conn = get_connection()

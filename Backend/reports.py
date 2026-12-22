@@ -1,9 +1,5 @@
-import os
-
 import psycopg2
-from dotenv import load_dotenv
-
-load_dotenv()
+from database import get_connection
 
 VALID_STATUSES = ("pending", "resolved", "dismissed")
 VALID_REASONS = (
@@ -30,17 +26,6 @@ class AlreadyReportedError(Exception):
 
 class ReportNotFoundError(Exception):
     """Raised when the report_id doesn't exist."""
-
-
-def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-    )
-
 
 def create_report(post_id, reporter_id, reason, details):
     conn = get_connection()

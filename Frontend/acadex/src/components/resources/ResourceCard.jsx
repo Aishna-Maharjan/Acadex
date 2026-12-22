@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import pdf from "../assets/pdf.png";
-import doc from "../assets/doc.png";
-import notes from "../assets/notes.png";
-import video from "../assets/video.png";
-import link from "../assets/link.png";
+import pdf from "../../assets/pdf.png";
+import doc from "../../assets/doc.png";
+import notes from "../../assets/notes.png";
+import video from "../../assets/video.png";
+import link from "../../assets/link.png";
 import ResourcePreview from "./ResourcePreview";
 
 const TYPE_ICONS = {

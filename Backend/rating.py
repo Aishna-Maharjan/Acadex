@@ -1,10 +1,5 @@
-import os
-
 import psycopg2
-from dotenv import load_dotenv
-
-load_dotenv()
-
+from database import get_connection
 
 class RatingTableMissingError(Exception):
     """Raised when post_ratings (or notifications) hasn't been created yet."""
@@ -16,16 +11,6 @@ class PostNotFoundError(Exception):
 
 class UserNotFoundError(Exception):
     """Raised when the user_id submitting the rating doesn't exist."""
-
-
-def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD")
-    )
 
 
 def rate_post(post_id, user_id, rating):

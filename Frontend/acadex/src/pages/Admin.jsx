@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import "./Admin.css";
 import { apiFetch, API_URL, clearSession } from "../utils/api";
 import { getAvatarColor } from "../utils/notifications";
-import Navbar from "../components/Navbar";
+import Navbar from "../components/layout/Navbar";
 
 const REASON_LABELS = {
   spam: "Spam",

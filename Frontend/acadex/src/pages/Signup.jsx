@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { API_URL } from "../utils/api";
-import GoogleSignInButton from "../components/GoogleSignInButton";
-import Captcha from "../components/Captcha";
+import GoogleSignInButton from "../components/common/GoogleSignInButton";
+import Captcha from "../components/common/Captcha";
 import "./Signup.css";
 
 const PASSWORD_RULES = [

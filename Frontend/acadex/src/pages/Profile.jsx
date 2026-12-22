@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import Navbar from "../components/layout/Navbar";
 import "./Profile.css";
 import { getAvatarColor } from "../utils/notifications";
 import { apiFetch, API_URL, clearSession } from "../utils/api";

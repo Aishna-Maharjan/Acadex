@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import Navbar from "../components/Navbar";
-import SubjectGrid from "../components/SubjectGrid";
+import Navbar from "../components/layout/Navbar";
+import SubjectGrid from "../components/subjects/SubjectGrid";
 import "./Personal.css";
 
 import sub from "../assets/sub.png";

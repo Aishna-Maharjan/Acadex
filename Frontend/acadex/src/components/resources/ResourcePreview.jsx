@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./ResourcePreview.css";
-import { getResourcePreview } from "../utils/resourcePreview";
+import { getResourcePreview } from "../../utils/resourcePreview";
 
 export default function ResourcePreview({ resourceType, resourceUrl }) {
   const [failed, setFailed] = useState(false);

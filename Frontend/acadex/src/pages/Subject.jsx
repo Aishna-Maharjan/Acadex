@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-
-import Navbar from "../components/Navbar";
-import ResourceCard from "../components/ResourceCard";
+import Navbar from "../components/layout/Navbar";
+import ResourceCard from "../components/resources/ResourceCard";
 
 import "./Subject.css";
 import fav from "../assets/fav.png";

@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from pwdlib import PasswordHash
+from database import get_connection
 
 load_dotenv()
 
@@ -115,16 +116,6 @@ def verify_google_token(credential: str) -> dict:
     return payload
 
 
-def _get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-    )
-
-
 def create_access_token(user: dict) -> str:
     """Issue a signed JWT for the given user dict (must contain id/username/role)."""
     expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -149,7 +140,7 @@ def decode_access_token(token: str) -> dict:
 
 
 def login_user(username: str, password: str):
-    conn = _get_connection()
+    conn = get_connection()
     cur = conn.cursor()
 
     cur.execute(

@@ -1,5 +1,5 @@
-import SubjectCard from "./SubjectCard";
-import sub from "../assets/sub.png";
+import SubjectCard from "../subjects/SubjectCard";
+import sub from "../../assets/sub.png";
 
 function SubjectGrid({ subjects = [], onDelete }) {
   return (

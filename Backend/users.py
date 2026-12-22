@@ -1,11 +1,7 @@
-import os
 import secrets
-
 import psycopg2
-from dotenv import load_dotenv
 from pwdlib import PasswordHash
-
-load_dotenv()
+from database import get_connection
 
 password_hasher = PasswordHash.recommended()
 
@@ -24,17 +20,6 @@ class EmailTakenError(Exception):
 
 class IncorrectPasswordError(Exception):
     """Raised when a password change is attempted with the wrong current password."""
-
-
-def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        port=os.getenv("DB_PORT"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD")
-    )
-
 
 def create_user(name, username, email, password_hash):
     """Insert a new user, translating unique-constraint violations into clean,

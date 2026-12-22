@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { API_URL } from "../utils/api";
-import GoogleSignInButton from "../components/GoogleSignInButton";
+import GoogleSignInButton from "../components/common/GoogleSignInButton";
 import ReCAPTCHA from "react-google-recaptcha";
 import "./Login.css";
 

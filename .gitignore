@@ -1,5 +1,6 @@
 Backend/.env
 Backend/venv/
+Backend/uploads
 # Python
 __pycache__/
 *.py[cod]

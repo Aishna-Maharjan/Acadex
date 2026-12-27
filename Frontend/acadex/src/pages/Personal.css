@@ -598,3 +598,37 @@
     padding: 28px 24px;
   }
 }
+/* Compact layout */
+.subject-grid .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.subject-card {
+  min-height: 0;
+  padding: 16px;
+}
+.personal-header h1 {
+  font-size: 28px;
+}
+@media (min-width: 901px) {
+  .personal-main {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .personal-header {
+    padding: 24px 32px 12px;
+  }
+  .personal-search-section {
+    padding: 0 32px 20px;
+  }
+  .personal-section {
+    padding: 0 32px;
+  }
+  .personal-stat {
+    min-height: 0;
+    padding: 12px 16px;
+  }
+  .personal-stat-number {
+    font-size: 24px;
+  }
+}

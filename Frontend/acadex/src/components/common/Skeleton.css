@@ -1,0 +1,25 @@
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+.skeleton-card {
+  height: 160px;
+  padding: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.2);
+  border-radius: 12px;
+}
+.skeleton-line {
+  height: 12px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.2);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.skeleton-line.short {
+  width: 40%;
+}
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}

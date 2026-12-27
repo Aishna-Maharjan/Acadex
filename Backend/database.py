@@ -1,12 +1,12 @@
 import os
-import psycopg2
+from threading import Lock
+from psycopg2.pool import ThreadedConnectionPool
 from dotenv import load_dotenv
 
 load_dotenv()
 
 
-def get_connection():
-    """Create and return a PostgreSQL database connection."""
+def _create_pool():
 
     required_variables = [
         "DB_HOST",
@@ -26,10 +26,41 @@ def get_connection():
             f"Missing database environment variables: {', '.join(missing)}"
         )
 
-    return psycopg2.connect(
+    return ThreadedConnectionPool(
+        1, 60,
         host=os.getenv("DB_HOST"),
         port=os.getenv("DB_PORT"),
         dbname=os.getenv("DB_NAME"),
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD")
     )
+
+
+_pool = None
+_lock = Lock()
+
+
+class PooledConnection:
+    """Behaves like a connection, but close() returns it to the pool."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def close(self):
+        if self._conn is not None:
+            _pool.putconn(self._conn)
+            self._conn = None
+
+    # Also return it if a query raised before close() was reached.
+    __del__ = close
+
+
+def get_connection():
+    global _pool
+    with _lock:
+        if _pool is None:
+            _pool = _create_pool()
+    return PooledConnection(_pool.getconn())

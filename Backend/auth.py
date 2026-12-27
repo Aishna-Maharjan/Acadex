@@ -3,7 +3,6 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import jwt
-import psycopg2
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException

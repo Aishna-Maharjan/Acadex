@@ -3,6 +3,8 @@
 // - On a 401 (expired/invalid/missing token), clears the session and
 //   bounces the user back to the login page instead of failing silently.
 
+import { clearCache } from "./cache";
+
 export const API_URL = "http://127.0.0.1:8000";
 
 function getToken() {
@@ -10,6 +12,7 @@ function getToken() {
 }
 
 export function clearSession() {
+  clearCache();
   localStorage.removeItem("token");
   localStorage.removeItem("userId");
   localStorage.removeItem("userName");

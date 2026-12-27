@@ -46,7 +46,6 @@ from community import (
     delete_post,
     get_post_by_id,
     get_posts,
-    search_posts,
     update_post,
 )
 from like import get_post_likes, like_post, unlike_post
@@ -80,6 +79,7 @@ from reports import (
 )
 from reports import PostNotFoundError as ReportPostNotFoundError
 from resources import (
+    get_resources_by_user,
     create_resource,
     delete_resource,
     get_resources,
@@ -335,6 +335,7 @@ def add_subject(subject: SubjectRequest, current_user: dict = Depends(get_curren
 def fetch_subjects(user_id: int, current_user: dict = Depends(get_current_user)):
     require_self_or_admin(user_id, current_user)
     subjects = get_subjects(user_id)
+    resources = get_resources_by_user(user_id)
 
     return {
         "subjects": [
@@ -344,6 +345,7 @@ def fetch_subjects(user_id: int, current_user: dict = Depends(get_current_user))
                 "name": subject[2],
                 "description": subject[3],
                 "created_at": subject[4],
+                "resources": resources.get(subject[0], []),
             }
             for subject in subjects
         ]
@@ -392,8 +394,15 @@ def remove_subject(subject_id: int, user_id: int, current_user: dict = Depends(g
     return {"message": "Subject deleted successfully!"}
 
 
+def require_own_subject(subject_id: int, current_user: dict) -> None:
+    """403 unless the logged-in user owns this subject."""
+    if get_subject_owner(subject_id) != current_user["id"]:
+        raise HTTPException(status_code=403, detail="This is not your subject.")
+
+
 @app.post("/resources")
 def add_resource(resource: ResourceRequest, current_user: dict = Depends(get_current_user)):
+    require_own_subject(resource.subject_id, current_user)
     new_resource = create_resource(
         resource.subject_id,
         resource.title,
@@ -415,6 +424,9 @@ def add_resource(resource: ResourceRequest, current_user: dict = Depends(get_cur
             "created_at": new_resource[7],
         },
     }
+
+MAX_UPLOAD_MB = 250
+
 
 @app.post("/upload-resource")
 async def upload_resource_file(
@@ -454,6 +466,12 @@ async def upload_resource_file(
             detail="You can only upload files to your own subjects."
         )
 
+    if file.size is not None and file.size > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File is too large. The limit is {MAX_UPLOAD_MB} MB."
+        )
+
     safe_filename = f"{uuid.uuid4()}{file_extension}"
 
     # uploads/user_<id>/subject_<id>/<uuid>.<ext>
@@ -481,6 +499,7 @@ async def upload_resource_file(
     }
 @app.get("/resources/{subject_id}")
 def fetch_resources(subject_id: int, current_user: dict = Depends(get_current_user)):
+    require_own_subject(subject_id, current_user)
     resources = get_resources(subject_id)
 
     return {
@@ -502,6 +521,7 @@ def fetch_resources(subject_id: int, current_user: dict = Depends(get_current_us
 
 @app.get("/resources/{subject_id}/search")
 def search_resource(subject_id: int, keyword: str, current_user: dict = Depends(get_current_user)):
+    require_own_subject(subject_id, current_user)
     resources = search_resources(subject_id, keyword)
 
     return {
@@ -523,6 +543,7 @@ def search_resource(subject_id: int, keyword: str, current_user: dict = Depends(
 
 @app.put("/resources/{resource_id}")
 def edit_resource(resource_id: int, resource: ResourceRequest, current_user: dict = Depends(get_current_user)):
+    require_own_subject(resource.subject_id, current_user)
     updated_resource = update_resource(
         resource_id,
         resource.subject_id,
@@ -555,6 +576,7 @@ def edit_resource(resource_id: int, resource: ResourceRequest, current_user: dic
 
 @app.put("/resources/{resource_id}/favorite")
 def favorite_resource(resource_id: int, subject_id: int, current_user: dict = Depends(get_current_user)):
+    require_own_subject(subject_id, current_user)
     resource = toggle_favorite(resource_id, subject_id)
 
     if resource is None:
@@ -576,6 +598,7 @@ def favorite_resource(resource_id: int, subject_id: int, current_user: dict = De
 
 @app.delete("/resources/{resource_id}")
 def remove_resource(resource_id: int, subject_id: int, current_user: dict = Depends(get_current_user)):
+    require_own_subject(subject_id, current_user)
     deleted = delete_resource(resource_id, subject_id)
 
     if deleted is None:
@@ -613,24 +636,8 @@ def add_post(post: CommunityPostRequest, current_user: dict = Depends(get_curren
 
 
 @app.get("/community")
-def fetch_posts():
-    posts = get_posts()
-
-    return {
-        "posts": [
-            {
-                "id": post[0],
-                "user_id": post[1],
-                "username": post[2],
-                "title": post[3],
-                "description": post[4],
-                "resource_type": post[5],
-                "resource_url": post[6],
-                "created_at": post[7],
-            }
-            for post in posts
-        ]
-    }
+def fetch_posts(current_user: dict = Depends(get_current_user)):
+    return {"posts": get_posts(current_user["id"])}
 
 
 @app.get("/community/recommended")
@@ -639,24 +646,8 @@ def recommended_posts(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/community/search")
-def search_community_posts(keyword: str):
-    posts = search_posts(keyword)
-
-    return {
-        "posts": [
-            {
-                "id": post[0],
-                "user_id": post[1],
-                "username": post[2],
-                "title": post[3],
-                "description": post[4],
-                "resource_type": post[5],
-                "resource_url": post[6],
-                "created_at": post[7],
-            }
-            for post in posts
-        ]
-    }
+def search_community_posts(keyword: str, current_user: dict = Depends(get_current_user)):
+    return {"posts": get_posts(current_user["id"], keyword)}
 
 
 @app.get("/community/{post_id}/download")
@@ -986,6 +977,7 @@ def fetch_user_rating(post_id: int, user_id: int):
 
 @app.get("/users/{user_id}")
 def fetch_user_profile(user_id: int, current_user: dict = Depends(get_current_user)):
+    require_self_or_admin(user_id, current_user)
     try:
         return get_user_profile(user_id)
     except ProfileUserNotFoundError as exc:

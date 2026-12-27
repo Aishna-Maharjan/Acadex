@@ -1374,3 +1374,25 @@ button.dashboard-card:hover {
   height: 20px;
   object-fit: contain;
 }
+/* Same type and card style as Personal */
+.subject-page { font-size: 14px; }
+.subject-hero { padding: 24px 32px 20px; }
+.subject-hero-inner, .subject-content { max-width: 1200px; }
+.subject-hero h1 { font-size: 28px; font-weight: 400; }
+.subject-hero p { font-size: 15px; }
+.subject-content { padding: 0 32px; }
+.dashboard-card { min-height: 0; padding: 16px; }
+.dashboard-card h2 { font-size: 18px; }
+.resource-section, .dashboard-resource-section { padding-top: 24px; }
+.resource-section h2 { font-size: 28px; font-weight: 400; }
+.resource-section-label { font-size: 10px; letter-spacing: 1.7px; }
+.subject-page .resource-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.subject-page .resource-card { padding: 16px; }
+.resource-card-title-row h3 { font-size: 16px; }
+.resource-notes-preview { font-size: 13px; }
+@media (max-width: 600px) {
+  .subject-hero, .subject-content { padding-left: 20px; padding-right: 20px; }
+}

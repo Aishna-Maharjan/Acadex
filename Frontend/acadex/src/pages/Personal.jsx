@@ -1,3 +1,5 @@
+import { readCache, writeCache } from "../utils/cache";
+import Skeleton from "../components/common/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/layout/Navbar";
 import SubjectGrid from "../components/subjects/SubjectGrid";
@@ -19,6 +21,12 @@ export default function Personal() {
   const userId = localStorage.getItem("userId");
 
   useEffect(() => {
+    const cached = readCache("subjects");
+    if (cached) {
+      setSubjects(cached);
+      setLoading(false);
+    }
+
     const fetchSubjects = async () => {
       if (!userId) {
         console.log("No logged-in user found.");
@@ -36,50 +44,13 @@ export default function Personal() {
           return;
         }
 
-        const subjectsWithResources = await Promise.all(
-          data.subjects.map(async (subject) => {
-            try {
-              const resourceResponse = await apiFetch(
-                `${API_URL}/resources/${subject.id}`
-              );
+        const subjectsWithResources = data.subjects.map((subject) => ({
+          ...subject,
+          color: "#E8C97A",
+        }));
 
-              const resourceData = await resourceResponse.json();
-
-              if (!resourceResponse.ok) {
-                return {
-                  ...subject,
-                  color: "#E8C97A",
-                  resources: [],
-                };
-              }
-
-              return {
-                ...subject,
-                color: "#E8C97A",
-                resources: resourceData.resources || [],
-              };
-            } catch (error) {
-              console.error(
-                `Error fetching resources for subject ${subject.id}:`,
-                error
-              );
-
-              return {
-                ...subject,
-                color: "#E8C97A",
-                resources: [],
-              };
-            }
-          })
-        );
-console.table(
-  subjectsWithResources.map((subject) => ({
-    id: subject.id,
-    name: subject.name,
-    resources: subject.resources?.length || 0,
-  }))
-);
         setSubjects(subjectsWithResources);
+        writeCache("subjects", subjectsWithResources);
       } catch (error) {
         console.error("Error fetching subjects:", error);
       } finally {
@@ -351,9 +322,7 @@ console.table(
           </div>
 
           {loading ? (
-            <div className="personal-loading">
-              <p>Loading your subjects...</p>
-            </div>
+            <Skeleton />
           ) : filteredSubjects.length === 0 ? (
             <div className="personal-empty">
 

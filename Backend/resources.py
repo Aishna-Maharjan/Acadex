@@ -60,6 +60,35 @@ def get_resources(subject_id):
     return resources
 
 
+def get_resources_by_user(user_id):
+    """All of a user's resources in one query, grouped by subject id."""
+    conn = get_connection()
+    cur = conn.cursor()
+
+    cur.execute(
+        """
+        SELECT r.id, r.subject_id, r.title, r.description,
+               r.resource_type, r.resource_url, r.is_favorite, r.created_at
+        FROM resources r
+        JOIN subjects s ON s.id = r.subject_id
+        WHERE s.user_id = %s
+        ORDER BY r.created_at DESC;
+        """,
+        (user_id,)
+    )
+
+    keys = ("id", "subject_id", "title", "description", "resource_type",
+            "resource_url", "is_favorite", "created_at")
+    grouped = {}
+    for row in cur.fetchall():
+        grouped.setdefault(row[1], []).append(dict(zip(keys, row)))
+
+    cur.close()
+    conn.close()
+
+    return grouped
+
+
 def update_resource(
     resource_id,
     subject_id,

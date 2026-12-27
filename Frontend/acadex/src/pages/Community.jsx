@@ -1,3 +1,5 @@
+import { readCache, writeCache } from "../utils/cache";
+import Skeleton from "../components/common/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Community.css";
@@ -32,7 +34,10 @@ export default function Community() {
   const [ratings, setRatings] = useState({});
   const [myRatings, setMyRatings] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
-  const [showMoreRecommended, setShowMoreRecommended] = useState(false);
+  const [tab, setTab] = useState("foryou");
+  const [type, setType] = useState("All");
+  const [visible, setVisible] = useState(12);
+  const [matchIds, setMatchIds] = useState(null); // null = not searching
   const [ranking, setRanking] = useState([]);
   const [reportTargetId, setReportTargetId] = useState(null);
   const [reportSubmitting, setReportSubmitting] = useState(false);
@@ -45,77 +50,15 @@ export default function Community() {
     fetchPosts();
   }, []);
 
-  async function loadPostCounts(fetchedPosts) {
-    const likeResults = {};
-    const commentResults = {};
-    const ratingResults = {};
-    const myRatingResults = {};
+  function loadPostCounts(fetchedPosts) {
+    const byId = (pick) =>
+      Object.fromEntries(fetchedPosts.map((post) => [post.id, pick(post)]));
 
-    await Promise.all(
-      fetchedPosts.map(async (post) => {
-        try {
-          const likeResponse = await apiFetch(
-            `${API_URL}/community/${post.id}/likes`,
-          );
-
-          if (likeResponse.ok) {
-            const likeData = await likeResponse.json();
-            likeResults[post.id] = likeData.likes || 0;
-          }
-        } catch (error) {
-          console.error("Like count error:", error);
-        }
-
-        try {
-          const commentResponse = await apiFetch(
-            `${API_URL}/community/${post.id}/comments`,
-          );
-
-          if (commentResponse.ok) {
-            const commentData = await commentResponse.json();
-            commentResults[post.id] = commentData.comments?.length || 0;
-          }
-        } catch (error) {
-          console.error("Comment count error:", error);
-        }
-
-        try {
-          const ratingResponse = await apiFetch(
-            `${API_URL}/community/${post.id}/rating`,
-          );
-
-          if (ratingResponse.ok) {
-            const ratingData = await ratingResponse.json();
-            ratingResults[post.id] = {
-              average: ratingData.average_rating || 0,
-              count: ratingData.rating_count || 0,
-            };
-          }
-        } catch (error) {
-          console.error("Rating fetch error:", error);
-        }
-
-        if (userId) {
-          try {
-            const myRatingResponse = await apiFetch(
-              `${API_URL}/community/${post.id}/rating/${userId}`,
-            );
-
-            if (myRatingResponse.ok) {
-              const myRatingData = await myRatingResponse.json();
-              myRatingResults[post.id] = myRatingData.your_rating || 0;
-            }
-          } catch (error) {
-            console.error("My rating fetch error:", error);
-          }
-        }
-      }),
-    );
-
-    setLikeCounts(likeResults);
-    setCommentCounts(commentResults);
-    setRatings(ratingResults);
-    setMyRatings(myRatingResults);
+    setLikeCounts(byId((p) => p.likes));
+    setCommentCounts(byId((p) => p.comment_count));
+    setRatings(byId((p) => ({ average: p.average_rating, count: p.rating_count })));
+    setMyRatings(byId((p) => p.your_rating || 0));
+    setLikedPosts(fetchedPosts.filter((p) => p.liked).map((p) => p.id));
   }
 
   async function loadRanking() {
@@ -125,6 +68,7 @@ export default function Community() {
       if (response.ok) {
         const data = await response.json();
         setRanking(data.ranking || []);
+        writeCache("ranking", data.ranking || []);
       }
     } catch (error) {
       console.error("Recommendation error:", error);
@@ -132,9 +76,16 @@ export default function Community() {
   }
 
   async function fetchPosts() {
-    setLoading(true);
     setError("");
-    setShowMoreRecommended(false);
+
+    // Show the last loaded posts right away, then refresh them.
+    const cached = readCache("posts");
+    if (cached) {
+      setPosts(cached);
+      loadPostCounts(cached);
+      setRanking(readCache("ranking") || []);
+      setLoading(false);
+    }
 
     try {
       const response = await apiFetch(`${API_URL}/community`);
@@ -147,7 +98,9 @@ export default function Community() {
       const fetchedPosts = data.posts || [];
 
       setPosts(fetchedPosts);
-      await Promise.all([loadPostCounts(fetchedPosts), loadRanking()]);
+      loadPostCounts(fetchedPosts);
+      writeCache("posts", fetchedPosts);
+      loadRanking(); // not awaited: posts show while this is calculated
     } catch (error) {
       console.error("Community fetch error:", error);
       setError(error.message);
@@ -156,33 +109,34 @@ export default function Community() {
     }
   }
 
-  async function handleSearch(value) {
-    setSearchQuery(value);
-    setShowMoreRecommended(false);
-
-    if (!value.trim()) {
-      fetchPosts();
+  useEffect(() => {
+    const keyword = searchQuery.trim();
+    setVisible(12);
+    if (!keyword) {
+      setMatchIds(null);
       return;
     }
 
-    try {
-      const response = await apiFetch(
-        `${API_URL}/community/search?keyword=${encodeURIComponent(value)}`,
-      );
-
-      if (!response.ok) {
-        throw new Error("Search failed");
+    let outdated = false;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await apiFetch(
+          `${API_URL}/community/search?keyword=${encodeURIComponent(keyword)}`,
+        );
+        if (!response.ok) throw new Error("Search failed");
+        const data = await response.json();
+        if (!outdated) setMatchIds(new Set(data.posts.map((p) => p.id)));
+      } catch (error) {
+        console.error("Search error:", error);
       }
+    }, 300);
 
-      const data = await response.json();
-      const searchedPosts = data.posts || [];
+    return () => {
+      outdated = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
 
-      setPosts(searchedPosts);
-      await loadPostCounts(searchedPosts);
-    } catch (error) {
-      console.error("Search error:", error);
-    }
-  }
 
   async function handleLike(postId) {
     try {
@@ -395,37 +349,35 @@ export default function Community() {
 
   const sortedPosts = useMemo(() => getSortedPosts(posts), [posts]);
 
-  const recommendedPosts = useMemo(() => {
-    const limit = showMoreRecommended ? 8 : 4;
+  const types = ["All", ...new Set(posts.map((p) => p.resource_type).filter(Boolean))];
 
-    // No ranking yet (or request failed): fall back to newest first.
-    if (ranking.length === 0) return sortedPosts.slice(0, limit);
+  const tabPosts = useMemo(() => {
+    if (tab === "popular") {
+      return [...sortedPosts].sort(
+        (a, b) => (likeCounts[b.id] || 0) - (likeCounts[a.id] || 0),
+      );
+    }
+    if (tab === "foryou") {
+      // Ranked posts first; unranked ones (like your own) stay newest first.
+      const position = new Map(ranking.map((id, index) => [id, index]));
+      const rank = (p) => position.get(p.id) ?? ranking.length;
+      return [...sortedPosts].sort((a, b) => rank(a) - rank(b));
+    }
+    return sortedPosts;
+  }, [tab, sortedPosts, ranking, likeCounts]);
 
-    // The ranking leaves out your own posts, so filter to what it contains.
-    const position = new Map(ranking.map((id, index) => [id, index]));
+  const filteredPosts = tabPosts.filter(
+    (p) =>
+      (type === "All" || p.resource_type === type) &&
+      (!matchIds || matchIds.has(p.id)),
+  );
 
-    return posts
-      .filter((post) => position.has(post.id))
-      .sort((a, b) => position.get(a.id) - position.get(b.id))
-      .slice(0, limit);
-  }, [posts, ranking, sortedPosts, showMoreRecommended]);
-
-  const popularPosts = useMemo(() => {
-    return [...posts]
-      .sort((a, b) => (likeCounts[b.id] || 0) - (likeCounts[a.id] || 0))
-      .slice(0, 4);
-  }, [posts, likeCounts]);
-
-  const recentPosts = useMemo(() => {
-    return sortedPosts.slice(0, 4);
-  }, [sortedPosts]);
-
-  function ResourceCard({ post }) {
+  function renderCard(post) {
     const typeColor = getTypeColor(post.resource_type);
     const authorInitial = (post.username || "S").charAt(0).toUpperCase();
 
     return (
-      <article className="community-resource-card">
+      <article className="community-resource-card" key={post.id}>
         <div className="resource-card-top">
           <div className="resource-icon">
             <img
@@ -543,7 +495,7 @@ export default function Community() {
     return (
       <div className="community-page">
         <Navbar />
-        <div className="community-loading">Loading community...</div>
+        <Skeleton />
       </div>
     );
   }
@@ -583,87 +535,61 @@ export default function Community() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Search resources, posts, subjects..."
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, description or type..."
             />
           </div>
         </section>
 
         <section className="community-section">
-          <div className="community-section-heading">
-            <div>
-              <span className="community-section-label">FOR YOU</span>
-
-              <h2>Recommended Resources</h2>
-            </div>
-
-            {sortedPosts.length > 0 && (
-              <span className="resource-count">
-                {recommendedPosts.length} shown
-              </span>
+          <div className="community-tabs">
+            {[["foryou", "For you"], ["popular", "Popular"], ["recent", "Recent"]].map(
+              ([id, label]) => (
+                <button
+                  type="button"
+                  key={id}
+                  className={tab === id ? "active" : ""}
+                  onClick={() => { setTab(id); setVisible(12); }}
+                >
+                  {label}
+                </button>
+              ),
             )}
           </div>
 
-          {recommendedPosts.length === 0 ? (
+          <div className="community-filters">
+            {types.map((t) => (
+              <button
+                type="button"
+                key={t}
+                className={type === t ? "active" : ""}
+                onClick={() => { setType(t); setVisible(12); }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {filteredPosts.length === 0 ? (
             <EmptyState />
           ) : (
-            <>
-              <div className="resource-grid">
-                {recommendedPosts.map((post) => (
-                  <ResourceCard key={`recommended-${post.id}`} post={post} />
-                ))}
-              </div>
+            <div className="resource-grid">
+              {filteredPosts.slice(0, visible).map(renderCard)}
+            </div>
+          )}
 
-              {sortedPosts.length > 4 && (
-                <div className="show-more-container">
-                  <button
-                    type="button"
-                    className="show-more-button"
-                    onClick={() => setShowMoreRecommended((prev) => !prev)}
-                  >
-                    {showMoreRecommended ? "Show Less" : "Show More"}
-                  </button>
-                </div>
-              )}
-            </>
+          {filteredPosts.length > visible && (
+            <div className="show-more-container">
+              <button
+                type="button"
+                className="show-more-button"
+                onClick={() => setVisible((v) => v + 12)}
+              >
+                Load more
+              </button>
+            </div>
           )}
         </section>
-
-        {popularPosts.length > 0 && (
-          <section className="community-section">
-            <div className="community-section-heading">
-              <div>
-                <span className="community-section-label">MOST LOVED</span>
-
-                <h2>Popular Resources</h2>
-              </div>
-            </div>
-
-            <div className="resource-grid">
-              {popularPosts.map((post) => (
-                <ResourceCard key={`popular-${post.id}`} post={post} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {recentPosts.length > 0 && (
-          <section className="community-section recent-section">
-            <div className="community-section-heading">
-              <div>
-                <span className="community-section-label">JUST SHARED</span>
-
-                <h2>Recent Resources</h2>
-              </div>
-            </div>
-
-            <div className="resource-grid">
-              {recentPosts.map((post) => (
-                <ResourceCard key={`recent-${post.id}`} post={post} />
-              ))}
-            </div>
-          </section>
-        )}
       </main>
 
       <ReportModal

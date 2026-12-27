@@ -57,7 +57,8 @@ def get_notifications(user_id):
         LEFT JOIN users u ON n.sender_id = u.id
         LEFT JOIN community_posts cp ON n.post_id = cp.id
         WHERE n.user_id = %s
-        ORDER BY n.created_at DESC;
+        ORDER BY n.created_at DESC
+        LIMIT 50;
         """,
         (user_id,)
     )

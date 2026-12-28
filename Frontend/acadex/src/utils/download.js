@@ -15,8 +15,6 @@ function isYouTube(url) {
   }
 }
 
-// Only files uploaded to our own backend can be downloaded.
-// YouTube videos and other external links can't.
 export function isDownloadable(post) {
   const url = post?.resource_url;
   if (!url || isYouTube(url)) return false;
@@ -51,5 +49,17 @@ export async function downloadPostFile(post) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
+export async function downloadUploadedFile(url, title) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Download failed.");
+
+  const blobUrl = URL.createObjectURL(await response.blob());
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = `${title}.${url.split(".").pop()}`;
+  a.click();
   URL.revokeObjectURL(blobUrl);
 }

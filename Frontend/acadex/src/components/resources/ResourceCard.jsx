@@ -1,3 +1,4 @@
+import { isDownloadable, downloadUploadedFile } from "../../utils/download";
 import { useState } from "react";
 
 import pdf from "../../assets/pdf.png";
@@ -132,7 +133,7 @@ const ResourceCard = ({
             <img src={icon} alt={resourceType} />
           </span>
 
-          <h3>{title}</h3>
+          <h3 title={title}>{title}</h3>
         </div>
 
         <div className="resource-card-actions">
@@ -187,6 +188,18 @@ const ResourceCard = ({
           >
             Open Resource ↗
           </a>
+
+          {isDownloadable({ resource_url: resourceUrl }) && (
+            <button
+              type="button"
+              className="resource-link resource-preview-toggle"
+              onClick={() =>
+                downloadUploadedFile(resourceUrl, title).catch((e) => alert(e.message))
+              }
+            >
+              Download
+            </button>
+          )}
         </div>
       )}
 

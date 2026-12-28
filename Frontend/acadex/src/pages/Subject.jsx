@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import ResourceCard from "../components/resources/ResourceCard";
+import BulkUpload from "../components/resources/BulkUpload";
 
 import "./Subject.css";
 import fav from "../assets/fav.png";
@@ -41,6 +42,7 @@ function Subject() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [resourceToShare, setResourceToShare] = useState(null);
   const [sharingResource, setSharingResource] = useState(false);
+  const [caption, setCaption] = useState("");
 
   const [communityPosts, setCommunityPosts] = useState([]);
 
@@ -549,7 +551,7 @@ function Subject() {
         body: JSON.stringify({
           user_id: Number(userId),
           title: resourceToShare.title,
-          description: resourceToShare.description || "",
+          description: caption.trim() || resourceToShare.description || "",
           resource_type: resourceToShare.resource_type,
           resource_url: resourceToShare.resource_url || "",
         }),
@@ -574,6 +576,7 @@ function Subject() {
 
       setShowShareModal(false);
       setResourceToShare(null);
+      setCaption("");
     } catch (error) {
       console.error("Error sharing resource:", error);
 
@@ -708,6 +711,7 @@ function Subject() {
               onToggleFavorite={handleToggleFavorite}
               alreadyShared={alreadyShared}
               onShare={(resource) => {
+                setCaption("");
                 setResourceToShare(resource);
                 setShowShareModal(true);
               }}
@@ -1095,6 +1099,9 @@ function Subject() {
               </button>
             </div>
 
+            <BulkUpload subjectId={id} onDone={fetchResources} />
+            <p>Or add a single resource:</p>
+
             <form onSubmit={handleAddResource}>
 
               <div className="form-group">
@@ -1469,6 +1476,15 @@ function Subject() {
                 </p>
               </div>
             </div>
+
+            <textarea
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Add a caption (optional)"
+              maxLength={300}
+              rows={3}
+              style={{ width: "100%", boxSizing: "border-box", padding: 10, font: "inherit" }}
+            />
 
             <p className="share-modal-info">
               This resource will be shared with

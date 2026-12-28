@@ -71,3 +71,8 @@
 @media (max-width: 600px) {
   .community-header, .community-search-section, .community-section { padding-left: 20px; padding-right: 20px; }
 }
+.community-resource-card h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

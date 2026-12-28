@@ -1,0 +1,36 @@
+.my-shares { margin-top: 28px; }
+.my-shares-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.my-share-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  background: var(--color-white-50);
+  border: 1px solid var(--color-gold-450);
+  border-radius: var(--radius-12);
+}
+.my-share-type { font-size: 10px; letter-spacing: 1.7px; color: var(--color-slate-350); }
+.my-share-card h3 { margin: 6px 0; font-size: 18px; overflow-wrap: anywhere; }
+.my-share-card p { margin: 0 0 12px; font-size: 13px; color: var(--color-slate-350); }
+.my-share-actions { display: flex; gap: 8px; margin-top: auto; }
+.my-share-actions a,
+.my-share-actions button {
+  padding: 7px 14px;
+  border: 1px solid var(--color-gold-450);
+  border-radius: var(--radius-7);
+  background: var(--color-white-50);
+  color: var(--color-ink-450);
+  font: 700 12px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.my-share-actions button { color: var(--color-red-850); }
+.my-share-card h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

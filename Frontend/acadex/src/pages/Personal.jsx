@@ -1,3 +1,4 @@
+import MyShares from "../components/resources/MyShares";
 import { readCache, writeCache } from "../utils/cache";
 import Skeleton from "../components/common/Skeleton";
 import { useEffect, useMemo, useState } from "react";
@@ -351,6 +352,7 @@ export default function Personal() {
           )}
         </section>
 
+        <MyShares />
       </main>
 
       {/* Add Subject Modal */}

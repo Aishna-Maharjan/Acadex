@@ -1,5 +1,6 @@
 import { isDownloadable, downloadUploadedFile } from "../../utils/download";
 import { useState } from "react";
+import DocxPreview from "./DocxPreview";
 
 import pdf from "../../assets/pdf.png";
 import doc from "../../assets/doc.png";
@@ -203,9 +204,12 @@ const ResourceCard = ({
         </div>
       )}
 
-      {showPreview && (
-        <ResourcePreview resourceType={resourceType} resourceUrl={resourceUrl} />
-      )}
+      {showPreview &&
+        (resourceUrl.toLowerCase().endsWith(".docx") ? (
+          <DocxPreview url={resourceUrl} />
+        ) : (
+          <ResourcePreview resourceType={resourceType} resourceUrl={resourceUrl} />
+        ))}
 
       {description && <p className="resource-notes-preview">{description}</p>}
 

@@ -4,12 +4,12 @@ from collections import Counter
 
 from community import get_connection
 
-# ---- tuning knobs ---------------------------------------------------------
-HALF_LIFE_DAYS = 14        # a post loses half its freshness score every 14 days
+#rate/freshnessss
+HALF_LIFE_DAYS = 14    
 RATING_PRIOR_WEIGHT = 3    # how many "average" ratings a new post starts with
 PRIOR_MEAN = 3.0
 
-# (relevance, quality, engagement, freshness) - each component is 0..1
+# (relevance, quality, engagement, freshness) 
 WEIGHTS_PERSONAL = (0.45, 0.20, 0.15, 0.20)
 WEIGHTS_COLD_START = (0.00, 0.35, 0.30, 0.35)   # user has no interests/likes yet
 
@@ -152,21 +152,22 @@ def get_recommended_ranking(user_id):
             relevance = 0.7 * topic_score + 0.2 * type_score + 0.1 * author_score
 
         score = w_rel * relevance + w_q * quality + w_e * engagement + w_f * freshness
+
         score *= REPORT_FACTOR ** reports
         if liked or my_rating:
             score *= ALREADY_SEEN_FACTOR
 
-        candidates.append((score, pid, author, rtype))
+        on_topic = similarity[pid] > 0.05
+        candidates.append((score, pid, author, rtype, on_topic))
 
-    # ---- diversity re-rank: greedily pick the best, discounting repeats
     ranked, authors, types = [], Counter(), Counter()
     remaining = candidates
     while remaining:
         best = max(
             remaining,
-            key=lambda c: c[0]
-            * SAME_AUTHOR_FACTOR ** authors[c[2]]
-            * SAME_TYPE_FACTOR ** types[c[3]],
+            key=lambda c: (c[4], c[0]
+                           * SAME_AUTHOR_FACTOR ** authors[c[2]]
+                           * SAME_TYPE_FACTOR ** types[c[3]]),
         )
         remaining.remove(best)
         ranked.append(best[1])

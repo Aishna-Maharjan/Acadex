@@ -33,3 +33,17 @@ a {
   text-decoration: none;
   color: inherit;
 }
+
+*, *::before, *::after {
+  transition: none !important;
+}
+
+*:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep resource cards from getting a dark outline on hover */
+.resource-card:hover {
+  border-color: var(--color-gold-450) !important;
+}

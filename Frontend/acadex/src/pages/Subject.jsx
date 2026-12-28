@@ -899,7 +899,8 @@ function Subject() {
             >
               + Add
             </button>
-          </div>
+            </div>
+          <BulkUpload subjectId={id} onDone={fetchResources} />
         </section>
 
         {activeView === "dashboard" && (
@@ -1098,9 +1099,6 @@ function Subject() {
                 ×
               </button>
             </div>
-
-            <BulkUpload subjectId={id} onDone={fetchResources} />
-            <p>Or add a single resource:</p>
 
             <form onSubmit={handleAddResource}>
 

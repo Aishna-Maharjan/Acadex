@@ -16,17 +16,12 @@ load_dotenv()
 
 password_hasher = PasswordHash.recommended()
 
-# --- JWT configuration -------------------------------------------------
-# JWT_SECRET_KEY should always be set via an environment variable in real
-# deployments. The fallback below only exists so the app doesn't crash on a
-# fresh checkout; it is NOT safe for production.
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-only-insecure-secret-change-me")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 24h
 
 security_scheme = HTTPBearer(auto_error=False)
 
-# --- Password policy -----------------------------------------------------
 PASSWORD_REQUIREMENTS = (
     "Password must be at least 8 characters and include an uppercase letter, "
     "a lowercase letter, a number, and a special character."
@@ -51,7 +46,6 @@ def validate_password_strength(password: str) -> None:
         raise WeakPasswordError("Password must include at least one special character.")
 
 
-# --- reCAPTCHA -------------------------------------------------------------
 RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "")
 
 
@@ -87,6 +81,7 @@ def verify_recaptcha(token: str | None) -> None:
 
 # --- Google Sign-In --------------------------------------------------------
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+print("Google Client ID configured:", bool(GOOGLE_CLIENT_ID))
 
 
 class GoogleAuthError(Exception):
@@ -99,6 +94,8 @@ def verify_google_token(credential: str) -> dict:
     Raises GoogleAuthError if the token is invalid, expired, or Google
     Sign-In isn't configured on this server.
     """
+    print("Google Client ID configured:", bool(GOOGLE_CLIENT_ID))
+    print("Verification function module:", verify_google_token.__module__)
     if not GOOGLE_CLIENT_ID:
         raise GoogleAuthError("Google Sign-In is not configured on this server.")
 
@@ -107,6 +104,7 @@ def verify_google_token(credential: str) -> dict:
             credential, google_requests.Request(), GOOGLE_CLIENT_ID
         )
     except ValueError as exc:
+        print("Google token verification error:", repr(exc))
         raise GoogleAuthError("Invalid Google credential.") from exc
 
     if not payload.get("email"):

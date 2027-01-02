@@ -282,12 +282,6 @@
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.subject-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-gold-650);
-  box-shadow: 0 7px 22px rgba(var(--color-ink-450-rgb), 0.07);
-}
-
 .subject-card-top {
   display: flex;
   align-items: flex-start;
@@ -351,22 +345,63 @@
   line-height: 1.65;
 }
 
+.subject-progress {
+  margin-top: 16px;
+  margin-bottom: 12px;
+}
+
+.subject-progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  color: var(--color-ink-450);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subject-progress-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  background: var(--color-gold-250);
+  border-radius: 20px;
+}
+
+.subject-progress-fill {
+  height: 100%;
+  background: var(--color-ink-450);
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.subject-progress-details {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  color: var(--color-slate-350);
+  font-size: 11px;
+}
+
+.subject-progress small {
+  display: block;
+  margin-top: 5px;
+  color: var(--color-sand-950);
+  font-size: 10px;
+}
 .subject-card-view {
   margin-top: auto;
   align-self: flex-start;
-  padding: 18px 0 3px;
+  padding: 9px 16px;
   background: transparent;
-  border: none;
-  border-bottom: 2px solid var(--color-gold-750);
+  border: 1px solid var(--color-gold-750);
+  border-radius: var(--radius-7);
   color: var(--color-ink-450);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-}
-
-.subject-card-view:hover {
-  color: var(--color-gold-1050);
 }
 
 .subject-grid-empty {

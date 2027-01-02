@@ -43,7 +43,6 @@ a {
   box-shadow: none !important;
 }
 
-/* Keep resource cards from getting a dark outline on hover */
 .resource-card:hover {
   border-color: var(--color-gold-450) !important;
 }

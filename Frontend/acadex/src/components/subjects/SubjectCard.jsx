@@ -5,6 +5,10 @@ export default function SubjectCard({
   name,
   color,
   resourceCount = 0,
+  totalTasks = 0,
+  completedTasks = 0,
+  pendingTasks = 0,
+  progress = 0,
   onDelete,
 }) {
   const navigate = useNavigate();
@@ -16,7 +20,7 @@ export default function SubjectCard({
 
     if (
       window.confirm(
-        `Delete subject "${name}"? All its resources will be lost.`
+        `Delete subject "${name}"? All its resources will be lost.`,
       )
     ) {
       onDelete(id);
@@ -39,7 +43,7 @@ export default function SubjectCard({
           title="Delete subject"
           aria-label={`Delete ${name}`}
         >
-        x
+          x
         </button>
       </div>
 
@@ -50,14 +54,34 @@ export default function SubjectCard({
           {resourceCount} resource
           {resourceCount !== 1 ? "s" : ""}
         </p>
+        <div className="subject-progress">
+          <div className="subject-progress-info">
+            <span>Study Progress</span>
+            <span>{progress}%</span>
+          </div>
+
+          <div className="subject-progress-track">
+            <div
+              className="subject-progress-fill"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="subject-progress-details">
+            <span>{completedTasks} completed</span>
+            <span>{pendingTasks} pending</span>
+          </div>
+
+          <small>{totalTasks} total tasks</small>
+        </div>
       </div>
 
       <button
         className="subject-card-view"
         onClick={() => {
-  console.log("CLICKED SUBJECT:", { id, name });
-  navigate(`/subject/${id}`);
-}}
+          console.log("CLICKED SUBJECT:", { id, name });
+          navigate(`/subject/${id}`);
+        }}
       >
         View Subject →
       </button>

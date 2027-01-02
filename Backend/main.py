@@ -13,6 +13,7 @@ import shutil
 import uuid
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from task_routes import router as task_router
 
 from admin import (
     CannotDeleteSelfError,
@@ -99,6 +100,7 @@ from subjects import (
     create_subject,
     delete_subject,
     get_subject_owner,
+    get_subject_progress,
     get_subjects,
     update_subject,
 )
@@ -128,6 +130,8 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+
+app.include_router(task_router)
 
 password_hasher = PasswordHash.recommended()
 
@@ -336,6 +340,18 @@ def fetch_subjects(user_id: int, current_user: dict = Depends(get_current_user))
     require_self_or_admin(user_id, current_user)
     subjects = get_subjects(user_id)
     resources = get_resources_by_user(user_id)
+    progress_data = get_subject_progress(user_id)
+    progress_map = {
+        row[0]: {
+            "total_tasks": row[1],
+            "completed_tasks": row[2],
+            "pending_tasks": row[3],
+            "progress_percentage": round(
+                (row[2] / row[1]) * 100, 1
+            ) if row[1] > 0 else 0,
+        }
+        for row in progress_data
+    }
 
     return {
         "subjects": [
@@ -346,11 +362,16 @@ def fetch_subjects(user_id: int, current_user: dict = Depends(get_current_user))
                 "description": subject[3],
                 "created_at": subject[4],
                 "resources": resources.get(subject[0], []),
+                **progress_map.get(subject[0], {
+                    "total_tasks": 0,
+                    "completed_tasks": 0,
+                    "pending_tasks": 0,
+                    "progress_percentage": 0,
+                }),
             }
             for subject in subjects
         ]
     }
-
 
 @app.put("/subjects/{subject_id}")
 def edit_subject(subject_id: int, subject: SubjectRequest, current_user: dict = Depends(get_current_user)):

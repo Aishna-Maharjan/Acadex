@@ -1,4 +1,6 @@
 import secrets
+from contextlib import closing
+
 import psycopg2
 from pwdlib import PasswordHash
 from database import get_connection
@@ -7,297 +9,139 @@ password_hasher = PasswordHash.recommended()
 
 
 class UserNotFoundError(Exception):
-    """Raised when the requested user_id doesn't exist."""
+    """The requested user doesn't exist."""
 
 
 class UsernameTakenError(Exception):
-    """Raised when trying to update to a username someone else already has."""
+    """Username already belongs to someone else."""
 
 
 class EmailTakenError(Exception):
-    """Raised when trying to update to an email someone else already has."""
+    """Email already belongs to someone else."""
 
 
 class IncorrectPasswordError(Exception):
-    """Raised when a password change is attempted with the wrong current password."""
+    """Wrong current password."""
 
-def create_user(name, username, email, password_hash):
-    """Insert a new user, translating unique-constraint violations into clean,
-    non-leaky errors instead of a raw Postgres exception bubbling up.
-    """
-    conn = get_connection()
-    cur = conn.cursor()
 
-    try:
+class UserService:
+    FIELDS = ("id", "name", "username", "email", "role")
+    COLUMNS = ", ".join(FIELDS)
+
+    def _to_dict(self, row) -> dict:
+        return dict(zip(self.FIELDS, row))
+
+    def _duplicate_error(self, exc, email_message):
+        constraint = getattr(exc.diag, "constraint_name", "") or ""
+        if "username" in constraint:
+            return UsernameTakenError("That username is already taken.")
+        if "email" in constraint:
+            return EmailTakenError(email_message)
+        return UsernameTakenError("That username or email is already taken.")
+
+    def _insert(self, cur, name, username, email, password_hash):
         cur.execute(
-            """
-            INSERT INTO users (name, username, email, password_hash)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id, name, username, email, role;
-            """,
+            "INSERT INTO users (name, username, email, password_hash) "
+            f"VALUES (%s, %s, %s, %s) RETURNING {self.COLUMNS};",
             (name, username, email, password_hash),
         )
-    except psycopg2.errors.UniqueViolation as exc:
-        conn.rollback()
-        cur.close()
-        conn.close()
+        return cur.fetchone()
 
-        constraint = getattr(exc.diag, "constraint_name", "") or ""
-        if "username" in constraint:
-            raise UsernameTakenError("That username is already taken.") from exc
-        if "email" in constraint:
-            raise EmailTakenError("That email is already registered.") from exc
-        raise UsernameTakenError("That username or email is already taken.") from exc
+    def create_user(self, name, username, email, password_hash):
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            try:
+                row = self._insert(cur, name, username, email, password_hash)
+            except psycopg2.errors.UniqueViolation as exc:
+                conn.rollback()
+                raise self._duplicate_error(exc, "That email is already registered.") from exc
+            conn.commit()
+            return self._to_dict(row)
 
-    new_user = cur.fetchone()
-    conn.commit()
-    cur.close()
-    conn.close()
+    def get_user_by_email(self, email):
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            cur.execute(f"SELECT {self.COLUMNS} FROM users WHERE email = %s;", (email,))
+            row = cur.fetchone()
+            return None if row is None else self._to_dict(row)
 
-    return {
-        "id": new_user[0],
-        "name": new_user[1],
-        "username": new_user[2],
-        "email": new_user[3],
-        "role": new_user[4],
-    }
+    def get_or_create_google_user(self, name, email):
+        existing = self.get_user_by_email(email)
+        if existing is not None:
+            return existing
 
+        base = "".join(c for c in email.split("@")[0].lower() if c.isalnum()) or "user"
+        unusable_hash = password_hasher.hash(secrets.token_urlsafe(32))
 
-def get_user_by_email(email):
-    conn = get_connection()
-    cur = conn.cursor()
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            for suffix in range(51):
+                username = f"{base}{suffix or ''}"
+                try:
+                    row = self._insert(cur, name, username, email, unusable_hash)
+                except psycopg2.errors.UniqueViolation as exc:
+                    conn.rollback()
+                    if "email" in (exc.diag.constraint_name or ""):
+                        return self.get_user_by_email(email)
+                    continue
+                conn.commit()
+                return self._to_dict(row)
+        raise UsernameTakenError("Could not generate a unique username for this account.")
 
-    cur.execute(
-        "SELECT id, name, username, email, role FROM users WHERE email = %s;",
-        (email,),
-    )
-    user = cur.fetchone()
+    def get_user_profile(self, user_id):
+        queries = {
+            "subjects": "SELECT COUNT(*) FROM subjects WHERE user_id = %s;",
+            "resources": "SELECT COUNT(*) FROM resources r JOIN subjects s "
+                         "ON r.subject_id = s.id WHERE s.user_id = %s;",
+            "community_posts": "SELECT COUNT(*) FROM community_posts WHERE user_id = %s;",
+            "likes_received": "SELECT COUNT(*) FROM post_likes pl JOIN community_posts cp "
+                              "ON pl.post_id = cp.id WHERE cp.user_id = %s;",
+        }
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            cur.execute(f"SELECT {self.COLUMNS} FROM users WHERE id = %s;", (user_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise UserNotFoundError(f"User {user_id} does not exist.")
+            stats = {}
+            for key, sql in queries.items():
+                cur.execute(sql, (user_id,))
+                stats[key] = cur.fetchone()[0]
+            return {**self._to_dict(row), "stats": stats}
 
-    cur.close()
-    conn.close()
+    def update_user_profile(self, user_id, name, username, email):
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            try:
+                cur.execute(
+                    "UPDATE users SET name = %s, username = %s, email = %s "
+                    f"WHERE id = %s RETURNING {self.COLUMNS};",
+                    (name, username, email, user_id),
+                )
+            except psycopg2.errors.UniqueViolation as exc:
+                conn.rollback()
+                raise self._duplicate_error(exc, "That email is already in use.") from exc
+            row = cur.fetchone()
+            if row is None:
+                raise UserNotFoundError(f"User {user_id} does not exist.")
+            conn.commit()
+            return self._to_dict(row)
 
-    if user is None:
-        return None
-
-    return {
-        "id": user[0],
-        "name": user[1],
-        "username": user[2],
-        "email": user[3],
-        "role": user[4],
-    }
-
-
-def get_or_create_google_user(name, email):
-    """Find the account for a Google-verified email, or create one.
-
-    New accounts get a random, unusable local password (the user can only
-    ever get in via Google, or by using "forgot password" later) and a
-    username derived from their email, de-duplicated if needed.
-    """
-    existing = get_user_by_email(email)
-    if existing is not None:
-        return existing
-
-    base_username = email.split("@")[0].lower()
-    base_username = "".join(ch for ch in base_username if ch.isalnum()) or "user"
-
-    conn = get_connection()
-    cur = conn.cursor()
-
-    unusable_password_hash = password_hasher.hash(secrets.token_urlsafe(32))
-    username = base_username
-    suffix = 0
-
-    while True:
-        try:
+    def change_password(self, user_id, current_password, new_password):
+        with closing(get_connection()) as conn, conn.cursor() as cur:
+            cur.execute("SELECT password_hash FROM users WHERE id = %s;", (user_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise UserNotFoundError(f"User {user_id} does not exist.")
+            if not password_hasher.verify(current_password, row[0]):
+                raise IncorrectPasswordError("Current password is incorrect.")
             cur.execute(
-                """
-                INSERT INTO users (name, username, email, password_hash)
-                VALUES (%s, %s, %s, %s)
-                RETURNING id, name, username, email, role;
-                """,
-                (name, username, email, unusable_password_hash),
+                "UPDATE users SET password_hash = %s WHERE id = %s;",
+                (password_hasher.hash(new_password), user_id),
             )
-            break
-        except psycopg2.errors.UniqueViolation as exc:
-            conn.rollback()
-            constraint = getattr(exc.diag, "constraint_name", "") or ""
-            if "email" in constraint:
-                # Another request created this account concurrently.
-                cur.close()
-                conn.close()
-                return get_user_by_email(email)
-            suffix += 1
-            username = f"{base_username}{suffix}"
-            if suffix > 50:
-                cur.close()
-                conn.close()
-                raise UsernameTakenError(
-                    "Could not generate a unique username for this account."
-                ) from exc
-
-    new_user = cur.fetchone()
-    conn.commit()
-    cur.close()
-    conn.close()
-
-    return {
-        "id": new_user[0],
-        "name": new_user[1],
-        "username": new_user[2],
-        "email": new_user[3],
-        "role": new_user[4],
-    }
+            conn.commit()
 
 
-def get_user_profile(user_id):
-    conn = get_connection()
-    cur = conn.cursor()
-
-    cur.execute(
-        """
-        SELECT id, name, username, email, role
-        FROM users
-        WHERE id = %s;
-        """,
-        (user_id,)
-    )
-
-    user = cur.fetchone()
-
-    if user is None:
-        cur.close()
-        conn.close()
-        raise UserNotFoundError(f"User {user_id} does not exist.")
-
-    cur.execute(
-        "SELECT COUNT(*) FROM subjects WHERE user_id = %s;",
-        (user_id,)
-    )
-    subjects_count = cur.fetchone()[0]
-
-    cur.execute(
-        """
-        SELECT COUNT(*)
-        FROM resources r
-        JOIN subjects s ON r.subject_id = s.id
-        WHERE s.user_id = %s;
-        """,
-        (user_id,)
-    )
-    resources_count = cur.fetchone()[0]
-
-    cur.execute(
-        "SELECT COUNT(*) FROM community_posts WHERE user_id = %s;",
-        (user_id,)
-    )
-    community_posts_count = cur.fetchone()[0]
-
-    cur.execute(
-        """
-        SELECT COUNT(*)
-        FROM post_likes pl
-        JOIN community_posts cp ON pl.post_id = cp.id
-        WHERE cp.user_id = %s;
-        """,
-        (user_id,)
-    )
-    likes_received = cur.fetchone()[0]
-
-    cur.close()
-    conn.close()
-
-    return {
-        "id": user[0],
-        "name": user[1],
-        "username": user[2],
-        "email": user[3],
-        "role": user[4],
-        "stats": {
-            "subjects": subjects_count,
-            "resources": resources_count,
-            "community_posts": community_posts_count,
-            "likes_received": likes_received,
-        },
-    }
-
-
-def update_user_profile(user_id, name, username, email):
-    conn = get_connection()
-    cur = conn.cursor()
-
-    try:
-        cur.execute(
-            """
-            UPDATE users
-            SET name = %s, username = %s, email = %s
-            WHERE id = %s
-            RETURNING id, name, username, email, role;
-            """,
-            (name, username, email, user_id)
-        )
-    except psycopg2.errors.UniqueViolation as exc:
-        conn.rollback()
-        cur.close()
-        conn.close()
-
-        constraint = getattr(exc.diag, "constraint_name", "") or ""
-        if "username" in constraint:
-            raise UsernameTakenError("That username is already taken.") from exc
-        if "email" in constraint:
-            raise EmailTakenError("That email is already in use.") from exc
-        raise UsernameTakenError("That username or email is already taken.") from exc
-
-    user = cur.fetchone()
-
-    if user is None:
-        conn.rollback()
-        cur.close()
-        conn.close()
-        raise UserNotFoundError(f"User {user_id} does not exist.")
-
-    conn.commit()
-    cur.close()
-    conn.close()
-
-    return {
-        "id": user[0],
-        "name": user[1],
-        "username": user[2],
-        "email": user[3],
-        "role": user[4],
-    }
-
-
-def change_password(user_id, current_password, new_password):
-    conn = get_connection()
-    cur = conn.cursor()
-
-    cur.execute(
-        "SELECT password_hash FROM users WHERE id = %s;",
-        (user_id,)
-    )
-
-    row = cur.fetchone()
-
-    if row is None:
-        cur.close()
-        conn.close()
-        raise UserNotFoundError(f"User {user_id} does not exist.")
-
-    if not password_hasher.verify(current_password, row[0]):
-        cur.close()
-        conn.close()
-        raise IncorrectPasswordError("Current password is incorrect.")
-
-    new_hash = password_hasher.hash(new_password)
-
-    cur.execute(
-        "UPDATE users SET password_hash = %s WHERE id = %s;",
-        (new_hash, user_id)
-    )
-
-    conn.commit()
-    cur.close()
-    conn.close()
+# Old function names, so your routes still work
+user_service = UserService()
+create_user = user_service.create_user
+get_user_by_email = user_service.get_user_by_email
+get_or_create_google_user = user_service.get_or_create_google_user
+get_user_profile = user_service.get_user_profile
+update_user_profile = user_service.update_user_profile
+change_password = user_service.change_password

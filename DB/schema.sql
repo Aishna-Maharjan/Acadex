@@ -86,6 +86,19 @@ CREATE TABLE reports (
     UNIQUE (post_id, reporter_id)
 );
 
+CREATE TABLE tasks (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject_id INT REFERENCES subjects(id) ON DELETE SET NULL,
+    title VARCHAR(150) NOT NULL,
+    due_date DATE NOT NULL,
+    priority VARCHAR(6) NOT NULL DEFAULT 'medium'
+        CHECK (priority IN ('low', 'medium', 'high')),
+    status VARCHAR(11) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'in_progress', 'completed')),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX idx_notifications_user ON notifications(user_id, is_read);
 CREATE INDEX idx_notifications_recent ON notifications(user_id, created_at DESC);
 CREATE INDEX idx_post_ratings_post ON post_ratings(post_id);

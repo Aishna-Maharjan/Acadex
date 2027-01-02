@@ -23,6 +23,10 @@ function SubjectGrid({ subjects = [], onDelete }) {
               name={subject.name}
               color={subject.color}
               resourceCount={subject.resources?.length || 0}
+              totalTasks={subject.total_tasks || 0}
+              completedTasks={subject.completed_tasks || 0}
+              pendingTasks={subject.pending_tasks || 0}
+              progress={subject.progress_percentage || 0}
               onDelete={onDelete}
             />
           ))}

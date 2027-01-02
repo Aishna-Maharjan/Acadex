@@ -40,6 +40,7 @@ _pool = None
 _lock = Lock()
 
 
+
 class PooledConnection:
     """Behaves like a connection, but close() returns it to the pool."""
 
@@ -49,12 +50,28 @@ class PooledConnection:
     def __getattr__(self, name):
         return getattr(self._conn, name)
 
+    def __enter__(self):
+        if self._conn is None:
+            raise RuntimeError("Database connection is already closed.")
+
+        self._conn.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return self._conn.__exit__(
+                exc_type,
+                exc_value,
+                traceback
+            )
+        finally:
+            self.close()
+
     def close(self):
         if self._conn is not None:
             _pool.putconn(self._conn)
             self._conn = None
 
-    # Also return it if a query raised before close() was reached.
     __del__ = close
 
 

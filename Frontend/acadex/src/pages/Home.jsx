@@ -33,7 +33,9 @@ export default function Home() {
 
   const lastUsed = (s) =>
     Math.max(
-      ...[s, ...(s.resources || [])].map((item) => new Date(item.created_at || 0)),
+      ...[s, ...(s.resources || [])].map(
+        (item) => new Date(item.created_at || 0),
+      ),
     );
 
   const continueSubjects = [...(subjects || [])]
@@ -70,7 +72,9 @@ export default function Home() {
           <h1>Welcome back, {localStorage.getItem("userName") || "Student"}</h1>
           <p>Pick up where you left off.</p>
         </header>
-        {failed && <p role="alert">Couldn’t refresh your data. Try reloading.</p>}
+        {failed && (
+          <p role="alert">Couldn’t refresh your data. Try reloading.</p>
+        )}
 
         <div className="home-grid">
           <Link to="/personal" className="home-card home-space">
@@ -90,6 +94,25 @@ export default function Home() {
               <Link to={`/subject/${s.id}`} className="home-card" key={s.id}>
                 <h3>{s.name}</h3>
                 <p>{s.resources?.length || 0} resources</p>
+
+                <div className="home-progress-info">
+                  <span>Study progress</span>
+                  <span>{s.progress_percentage || 0}%</span>
+                </div>
+
+                <div className="home-progress-track">
+                  <div
+                    className="home-progress-fill"
+                    style={{
+                      width: `${s.progress_percentage || 0}%`,
+                    }}
+                  />
+                </div>
+
+                <p className="home-progress-count">
+                  {s.completed_tasks || 0} of {s.total_tasks || 0} tasks
+                  completed
+                </p>
               </Link>
             ))}
           </div>

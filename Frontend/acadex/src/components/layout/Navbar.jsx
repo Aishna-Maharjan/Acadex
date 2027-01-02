@@ -43,6 +43,13 @@ export default function Navbar() {
             Community
           </NavLink>
 
+          <NavLink
+            to="/tasks"
+            className={({ isActive }) => (isActive ? "active" : "")}
+          >
+            Planner
+          </NavLink>
+
           {role === "admin" && (
             <NavLink
               to="/admin"

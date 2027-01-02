@@ -1,0 +1,60 @@
+:root {
+  --page-bg: #f6f8fc;
+  --line: #e4e9f2;
+  --heading: #1c2b43;
+}
+
+body,
+.home-main, .personal-main, .community-main, .notifications-main,
+.profile-main, .admin-main, .resource-details-main, .tasks-page {
+  background-color: var(--page-bg);
+}
+
+.home-main, .personal-main, .community-main, .notifications-main,
+.profile-main, .admin-main, .resource-details-main, .subject-content, .tasks-page {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 32px 24px 56px;
+}
+
+.home-main h1, .personal-header h1, .community-header h1, .notifications-header h1,
+.admin-topbar h1, .profile-header-info h1, .details-header h1, .planner-header h1 {
+  color: var(--heading);
+  font: 700 28px/1.25 var(--font-sans);
+  letter-spacing: -0.5px;
+}
+
+.home-card, .home-activity, .personal-stat, .personal-empty, .subject-card,
+.community-resource-card, .notifications-list, .notifications-empty,
+.profile-header-card, .profile-stat-card, .profile-panel, .resource-details-card,
+.dashboard-card, .resource-card, .resource-empty, .admin-stat-card,
+.admin-table-wrap, .admin-report-card, .my-share-card, .login-card, .signup-card,
+.planner-stat, .calendar-panel, .selected-day-panel, .progress-panel,
+.quick-add-panel, .upcoming-panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select, textarea {
+  border-color: var(--line);
+  border-radius: 8px;
+}
+
+button { border-radius: 8px; }
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-850);
+  outline-offset: 2px;
+}
+
+.calendar-day { min-height: 54px; }
+
+@media (max-width: 700px) {
+  .home-main, .personal-main, .community-main, .notifications-main,
+.profile-main, .admin-main, .resource-details-main, .subject-content {
+    padding: 22px 14px 40px;
+  }
+}

@@ -100,3 +100,35 @@ def get_subject_owner(subject_id):
     conn.close()
 
     return row[0] if row else None
+
+def get_subject_progress(user_id):
+    conn = get_connection()
+    cur = conn.cursor()
+
+    cur.execute(
+        """
+        SELECT
+            s.id,
+            COUNT(t.id) AS total_tasks,
+            COUNT(t.id) FILTER (
+                WHERE t.status = 'completed'
+            ) AS completed_tasks,
+            COUNT(t.id) FILTER (
+                WHERE t.status = 'pending'
+            ) AS pending_tasks
+        FROM subjects s
+        LEFT JOIN tasks t
+            ON t.subject_id = s.id
+            AND t.user_id = s.user_id
+        WHERE s.user_id = %s
+        GROUP BY s.id;
+        """,
+        (user_id,)
+    )
+
+    progress = cur.fetchall()
+
+    cur.close()
+    conn.close()
+
+    return progress
